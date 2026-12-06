@@ -1,38 +1,38 @@
-xfeeds run 2026-12-05T22:18:31.294183+00:00
+xfeeds run 2026-12-06T03:55:51.989625+00:00
   sources:   27/29 ok (1 dormant)
-  published: 12753 (high 9664, medium 3089)
-  withheld:  41137 single-source
-  deltas:    +83 / -47
+  published: 12578 (high 9473, medium 3105)
+  withheld:  40544 single-source
+  deltas:    +144 / -319
     abuseipdb_blacklist      10000 records
-    binary_defense           511 records
-    blocklist_de             22669 records
-    blocklist_de_strongips   281 records
-    bruteforceblocker        797 records
-    carpathian               667 records
+    binary_defense           861 records
+    blocklist_de             22824 records
+    blocklist_de_strongips   282 records
+    bruteforceblocker        820 records
+    carpathian               651 records
     cins_army                15000 records
-    dataplane_proto41        50704 records
-    dataplane_smtpgreet      10299 records
-    dataplane_sshclient      23963 records
-    dataplane_sshpwauth      12039 records
-    dataplane_telnetlogin    47694 records
+    dataplane_proto41        50710 records
+    dataplane_smtpgreet      10227 records
+    dataplane_sshclient      23796 records
+    dataplane_sshpwauth      11931 records
+    dataplane_telnetlogin    47287 records
     dataplane_vncrfb         3145 records
-    dshield_attacks          10000 records
+    dshield_attacks          5038 records
     dshield_block            20 records
     et_compromised           630 records
     feodo_tracker            expired
-    greensnow                1825 records
-    ipsum_levels             26108 records
-    ipthreat                 4886 records
+    greensnow                2204 records
+    ipsum_levels             28422 records
+    ipthreat                 4829 records
     isc_research_scanners    812 records
     jacobrakai_honeypot      stale
     reportedip               9257 records
-    sblam                    failed (request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032))
+    sblam                    failed (request error: [Errno 101] Network is unreachable)
     spamhaus_drop_v4         1759 records
     spamhaus_drop_v6         90 records
-    stopforumspam_listed     57453 records
-    threatfox                5407 records
-    tor_exits                1281 records
-    turris_greylist          9773 records
-  ! sblam: request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)
-  ! jacobrakai_honeypot: upstream last updated 12 days ago (by http-last-modified) - a dead feed is not the same as a quiet internet
-  ! 2475 records capped high -> medium as benign scanners
+    stopforumspam_listed     56863 records
+    threatfox                5369 records
+    tor_exits                1283 records
+    turris_greylist          9292 records
+  ! sblam: request error: [Errno 101] Network is unreachable
+  ! jacobrakai_honeypot: upstream last updated 13 days ago (by http-last-modified) - a dead feed is not the same as a quiet internet
+  ! 2459 records capped high -> medium as benign scanners
