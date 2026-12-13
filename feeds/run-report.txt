@@ -1,39 +1,38 @@
-xfeeds run 2026-12-13T00:02:57.783455+00:00
-  sources:   26/29 ok (1 dormant)
-  published: 12623 (high 9669, medium 2954)
-  withheld:  44830 single-source
-  deltas:    +299 / -341
+xfeeds run 2026-12-13T13:22:25.509625+00:00
+  sources:   27/29 ok (1 dormant)
+  published: 12823 (high 9815, medium 3008)
+  withheld:  43796 single-source
+  deltas:    +303 / -103
     abuseipdb_blacklist      10000 records
     binary_defense           1392 records
-    blocklist_de             25399 records
-    blocklist_de_strongips   273 records
-    bruteforceblocker        1774 records
-    carpathian               597 records
+    blocklist_de             24273 records
+    blocklist_de_strongips   274 records
+    bruteforceblocker        1786 records
+    carpathian               609 records
     cins_army                15000 records
-    dataplane_proto41        50507 records
-    dataplane_smtpgreet      10241 records
-    dataplane_sshclient      24582 records
-    dataplane_sshpwauth      11580 records
-    dataplane_telnetlogin    40308 records
-    dataplane_vncrfb         2838 records
-    dshield_attacks          empty
+    dataplane_proto41        50380 records
+    dataplane_smtpgreet      10348 records
+    dataplane_sshclient      24733 records
+    dataplane_sshpwauth      11646 records
+    dataplane_telnetlogin    39972 records
+    dataplane_vncrfb         2845 records
+    dshield_attacks          10000 records
     dshield_block            20 records
     et_compromised           1801 records
     feodo_tracker            expired
-    greensnow                2365 records
-    ipsum_levels             30457 records
-    ipthreat                 3504 records
+    greensnow                1972 records
+    ipsum_levels             30141 records
+    ipthreat                 3476 records
     isc_research_scanners    812 records
     jacobrakai_honeypot      stale
-    reportedip               9346 records
+    reportedip               9270 records
     sblam                    failed (request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032))
     spamhaus_drop_v4         1757 records
     spamhaus_drop_v6         90 records
-    stopforumspam_listed     54613 records
-    threatfox                9388 records
-    tor_exits                1342 records
+    stopforumspam_listed     53513 records
+    threatfox                8978 records
+    tor_exits                1343 records
     turris_greylist          9865 records
   ! sblam: request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)
   ! jacobrakai_honeypot: upstream last updated 20 days ago (by http-last-modified) - a dead feed is not the same as a quiet internet
-  ! dshield_attacks: returned zero usable records
-  ! 2208 records capped high -> medium as benign scanners
+  ! 2248 records capped high -> medium as benign scanners
