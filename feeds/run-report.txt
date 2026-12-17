@@ -1,37 +1,38 @@
-xfeeds run 2026-12-17T14:22:15.024001+00:00
-  sources:   28/29 ok (1 dormant)
-  published: 12860 (high 9659, medium 3201)
-  withheld:  47649 single-source
-  deltas:    +106 / -82
+xfeeds run 2026-12-17T23:37:27.867415+00:00
+  sources:   27/29 ok (1 dormant)
+  published: 12837 (high 9650, medium 3187)
+  withheld:  47450 single-source
+  deltas:    +89 / -112
     abuseipdb_blacklist      10000 records
     binary_defense           1510 records
-    blocklist_de             27380 records
-    blocklist_de_strongips   265 records
-    bruteforceblocker        1815 records
-    carpathian               629 records
+    blocklist_de             26734 records
+    blocklist_de_strongips   267 records
+    bruteforceblocker        1819 records
+    carpathian               failed (HTTP 502)
     cins_army                15000 records
-    dataplane_proto41        50147 records
-    dataplane_smtpgreet      12129 records
-    dataplane_sshclient      24476 records
-    dataplane_sshpwauth      11110 records
-    dataplane_telnetlogin    41519 records
-    dataplane_vncrfb         3012 records
+    dataplane_proto41        50072 records
+    dataplane_smtpgreet      12188 records
+    dataplane_sshclient      25060 records
+    dataplane_sshpwauth      11567 records
+    dataplane_telnetlogin    41650 records
+    dataplane_vncrfb         3049 records
     dshield_attacks          9999 records
     dshield_block            20 records
-    et_compromised           1785 records
+    et_compromised           1790 records
     feodo_tracker            expired
-    greensnow                2629 records
+    greensnow                2645 records
     ipsum_levels             35050 records
-    ipthreat                 3562 records
+    ipthreat                 3403 records
     isc_research_scanners    812 records
-    jacobrakai_honeypot      242 records
+    jacobrakai_honeypot      241 records
     reportedip               9993 records
     sblam                    failed (request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032))
-    spamhaus_drop_v4         1759 records
+    spamhaus_drop_v4         1763 records
     spamhaus_drop_v6         91 records
     stopforumspam_listed     52206 records
-    threatfox                7003 records
-    tor_exits                1346 records
-    turris_greylist          11411 records
+    threatfox                7340 records
+    tor_exits                1351 records
+    turris_greylist          9970 records
   ! sblam: request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)
-  ! 2544 records capped high -> medium as benign scanners
+  ! carpathian: HTTP 502
+  ! 2562 records capped high -> medium as benign scanners
