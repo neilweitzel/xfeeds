@@ -1,37 +1,38 @@
-xfeeds run 2026-12-18T11:22:06.668376+00:00
-  sources:   28/29 ok (1 dormant)
-  published: 12805 (high 9548, medium 3257)
-  withheld:  46001 single-source
-  deltas:    +64 / -43
+xfeeds run 2026-12-18T17:42:19.766424+00:00
+  sources:   27/29 ok (1 dormant)
+  published: 12795 (high 9559, medium 3236)
+  withheld:  46230 single-source
+  deltas:    +62 / -72
     abuseipdb_blacklist      10000 records
     binary_defense           1892 records
-    blocklist_de             26351 records
+    blocklist_de             26141 records
     blocklist_de_strongips   267 records
-    bruteforceblocker        1841 records
+    bruteforceblocker        1842 records
     carpathian               605 records
     cins_army                15000 records
-    dataplane_proto41        50026 records
-    dataplane_smtpgreet      12315 records
-    dataplane_sshclient      25031 records
-    dataplane_sshpwauth      11604 records
-    dataplane_telnetlogin    41832 records
-    dataplane_vncrfb         3025 records
-    dshield_attacks          9998 records
+    dataplane_proto41        49946 records
+    dataplane_smtpgreet      12312 records
+    dataplane_sshclient      25228 records
+    dataplane_sshpwauth      11698 records
+    dataplane_telnetlogin    41969 records
+    dataplane_vncrfb         2914 records
+    dshield_attacks          9999 records
     dshield_block            20 records
     et_compromised           1790 records
     feodo_tracker            expired
-    greensnow                2198 records
+    greensnow                2836 records
     ipsum_levels             36324 records
-    ipthreat                 3293 records
+    ipthreat                 3169 records
     isc_research_scanners    812 records
-    jacobrakai_honeypot      240 records
+    jacobrakai_honeypot      failed (HTTP 530)
     reportedip               10324 records
     sblam                    failed (request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032))
     spamhaus_drop_v4         1763 records
     spamhaus_drop_v6         91 records
-    stopforumspam_listed     51584 records
-    threatfox                7265 records
+    stopforumspam_listed     52325 records
+    threatfox                7256 records
     tor_exits                1349 records
     turris_greylist          9970 records
   ! sblam: request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)
-  ! 2586 records capped high -> medium as benign scanners
+  ! jacobrakai_honeypot: HTTP 530
+  ! 2594 records capped high -> medium as benign scanners
