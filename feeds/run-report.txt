@@ -1,28 +1,28 @@
-xfeeds run 2026-12-18T17:42:19.766424+00:00
-  sources:   27/29 ok (1 dormant)
-  published: 12795 (high 9559, medium 3236)
-  withheld:  46230 single-source
-  deltas:    +62 / -72
+xfeeds run 2026-12-19T01:16:09.513271+00:00
+  sources:   25/29 ok (1 dormant)
+  published: 12502 (high 9310, medium 3192)
+  withheld:  44871 single-source
+  deltas:    +207 / -500
     abuseipdb_blacklist      10000 records
-    binary_defense           1892 records
-    blocklist_de             26141 records
-    blocklist_de_strongips   267 records
-    bruteforceblocker        1842 records
-    carpathian               605 records
+    binary_defense           2253 records
+    blocklist_de             26234 records
+    blocklist_de_strongips   268 records
+    bruteforceblocker        1850 records
+    carpathian               failed (HTTP 502)
     cins_army                15000 records
-    dataplane_proto41        49946 records
-    dataplane_smtpgreet      12312 records
-    dataplane_sshclient      25228 records
-    dataplane_sshpwauth      11698 records
-    dataplane_telnetlogin    41969 records
-    dataplane_vncrfb         2914 records
-    dshield_attacks          9999 records
+    dataplane_proto41        49942 records
+    dataplane_smtpgreet      12361 records
+    dataplane_sshclient      25285 records
+    dataplane_sshpwauth      11775 records
+    dataplane_telnetlogin    42077 records
+    dataplane_vncrfb         2993 records
+    dshield_attacks          empty
     dshield_block            20 records
-    et_compromised           1790 records
+    et_compromised           1821 records
     feodo_tracker            expired
-    greensnow                2836 records
+    greensnow                3202 records
     ipsum_levels             36324 records
-    ipthreat                 3169 records
+    ipthreat                 3257 records
     isc_research_scanners    812 records
     jacobrakai_honeypot      failed (HTTP 530)
     reportedip               10324 records
@@ -30,9 +30,11 @@ xfeeds run 2026-12-18T17:42:19.766424+00:00
     spamhaus_drop_v4         1763 records
     spamhaus_drop_v6         91 records
     stopforumspam_listed     52325 records
-    threatfox                7256 records
+    threatfox                7323 records
     tor_exits                1349 records
-    turris_greylist          9970 records
+    turris_greylist          12445 records
   ! sblam: request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)
   ! jacobrakai_honeypot: HTTP 530
-  ! 2594 records capped high -> medium as benign scanners
+  ! dshield_attacks: returned zero usable records
+  ! carpathian: HTTP 502
+  ! 2538 records capped high -> medium as benign scanners
