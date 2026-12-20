@@ -25,6 +25,7 @@ import structlog
 
 from xfeeds.collectors.parsers import upstream_attribution
 from xfeeds.models import Band, IPNetwork, Registry, ScoredIndicator, SourceConfig
+from xfeeds.reliability import outcomes_for_history
 
 logger = structlog.get_logger(__name__)
 
@@ -756,6 +757,9 @@ def append_history(path: Path, manifest: dict[str, Any], limit: int = 720) -> li
             for name, info in manifest["sources"].items()
             if info.get("records")
         },
+        # One outcome per source for this run, so source reliability can see a
+        # month-long outage instead of one run report at a time (ADR-076).
+        "source_status": outcomes_for_history(manifest["sources"]),
     }
     # Replace an entry with the same timestamp so re-runs do not duplicate.
     history = [h for h in history if h.get("generated_at") != entry["generated_at"]]
