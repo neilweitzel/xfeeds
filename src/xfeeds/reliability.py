@@ -45,22 +45,28 @@ UNUSABLE = frozenset({"failed", "empty"})
 HELD = "held"
 """The min-interval shortcut answered from the cache. Not an observation."""
 
-# Continuous-outage thresholds, measured from the first unusable observation of
-# the current unbroken streak. Each later stage requires the earlier ones.
-INCIDENT_AFTER = timedelta(hours=24)
-PERSISTENT_AFTER = timedelta(hours=72)
-REVIEW_AFTER = timedelta(days=7)
-WATCH_AFTER = timedelta(days=14)
-ELIGIBLE_AFTER = timedelta(days=30)
-OVERDUE_AFTER = timedelta(days=60)
-ELIGIBLE_MIN_ATTEMPTS = 30
-"""Completed refreshes that asked the upstream and got nothing, within the streak."""
-ELIGIBLE_MIN_DATES = 15
-"""Distinct UTC dates those attempts fell on.
+# Continuous-outage stages. Each is reached only when the streak has lasted that
+# long *between contacts* (first to latest unusable answer, never "now"), and
+# has at least that many unusable attempts on that many distinct UTC dates. Time
+# alone never advances a stage: a source that is not being contacted (no key,
+# the interval cache, a scheduler outage) stays where its last contact left it.
+STREAK_STAGES: tuple[tuple[str, timedelta, int, int], ...] = (
+    # (stage, minimum span, minimum attempts, minimum UTC dates)
+    ("incident", timedelta(hours=24), 2, 1),
+    ("persistent", timedelta(hours=72), 3, 2),
+    ("upstream_review", timedelta(days=7), 8, 4),
+    ("retirement_watch", timedelta(days=14), 15, 8),
+    ("retirement_eligible", timedelta(days=30), 30, 15),
+    ("retirement_overdue", timedelta(days=60), 60, 30),
+)
+"""The floors stop sparse or interrupted history from passing as a long outage.
 
-Together with the attempt floor this stops an interrupted scheduler from turning
-two observations a month apart into "a month-long outage".
+At the production cadence (about 2.4 completed runs a day) every floor is met
+several times over by a real, continuous outage, so they only bite on gaps.
 """
+NOT_CONTACTED_AFTER = timedelta(days=2)
+"""Past this, the assessment says the source has not been contacted lately."""
+
 
 # Rolling-availability thresholds, for providers that flap. A single success
 # resets a streak, so a source that works once a fortnight would otherwise never
@@ -128,7 +134,10 @@ def outcome(entry: Mapping[str, Any]) -> str:
 
 def outcomes_for_history(source_status: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
     """The per-source map appended to each ``feeds/history.json`` entry."""
-    return {name: outcome(entry) for name, entry in sorted(source_status.items())}
+    return {
+        name: outcome(entry) if isinstance(entry, Mapping) else "failed"
+        for name, entry in sorted(source_status.items())
+    }
 
 
 @dataclass(frozen=True)
@@ -246,6 +255,8 @@ def observations_by_source(history: Iterable[Mapping[str, Any]]) -> dict[str, li
     """
     by_time: dict[datetime, Mapping[str, Any]] = {}
     for entry in history:
+        if not isinstance(entry, Mapping):
+            continue
         when = _parse(entry.get("generated_at"))
         statuses = entry.get("source_status")
         if when is None or not isinstance(statuses, Mapping):
@@ -266,6 +277,29 @@ def observations_by_source(history: Iterable[Mapping[str, Any]]) -> dict[str, li
 
 def _rank(stage: str) -> int:
     return STAGES.index(stage)
+
+
+def _streak_stage(streak: list[Observation]) -> tuple[str, str]:
+    """The stage an unbroken run of unusable answers has earned, and any shortfall.
+
+    Span is measured between the first and last contact in the run, never to
+    ``now``, so time with no contact at all (a scheduler outage, a removed
+    key, an interval cache) cannot advance a stage.
+    """
+    dates = len({o.at.date() for o in streak})
+    span = streak[-1].at - streak[0].at
+    stage = "degraded" if len(streak) == 1 else "recurring"
+    for name, after, min_attempts, min_dates in STREAK_STAGES:
+        if span < after:
+            break
+        if len(streak) < min_attempts or dates < min_dates:
+            return stage, (
+                f"unusable across {span.total_seconds() / 86400:.1f} days of contact, but "
+                f"only {len(streak)} attempts on {dates} UTC dates; {name} needs "
+                f"{min_attempts} attempts on {min_dates} dates"
+            )
+        stage = name
+    return stage, ""
 
 
 def assess(source: str, observations: list[Observation], now: datetime) -> Assessment:
@@ -301,32 +335,15 @@ def assess(source: str, observations: list[Observation], now: datetime) -> Asses
         result.failing_since = streak[0].at
         result.consecutive_unusable = len(streak)
         result.unusable_dates = len({o.at.date() for o in streak})
-        elapsed = now - streak[0].at
-        days = elapsed.total_seconds() / 86400
-        stage = "degraded" if len(streak) == 1 else "recurring"
-        thresholds = (
-            (INCIDENT_AFTER, "incident"),
-            (PERSISTENT_AFTER, "persistent"),
-            (REVIEW_AFTER, "upstream_review"),
-            (WATCH_AFTER, "retirement_watch"),
-        )
-        for after, name in thresholds:
-            if len(streak) >= 2 and elapsed >= after:
-                stage = name
-        enough = (
-            len(streak) >= ELIGIBLE_MIN_ATTEMPTS and result.unusable_dates >= ELIGIBLE_MIN_DATES
-        )
-        if elapsed >= ELIGIBLE_AFTER and enough:
-            stage = "retirement_overdue" if elapsed >= OVERDUE_AFTER else "retirement_eligible"
-        elif elapsed >= ELIGIBLE_AFTER:
-            result.reasons.append(
-                f"unusable for {days:.1f} days, but only {len(streak)} attempts on "
-                f"{result.unusable_dates} UTC dates; eligibility needs "
-                f"{ELIGIBLE_MIN_ATTEMPTS} attempts on {ELIGIBLE_MIN_DATES} dates"
-            )
+        span = streak[-1].at - streak[0].at
+        days = span.total_seconds() / 86400
+        stage, shortfall = _streak_stage(streak)
+        if shortfall:
+            result.reasons.append(shortfall)
         basis = (
-            f"{len(streak)} consecutive unusable answers ({last.status}) since "
-            f"{streak[0].at.isoformat()} ({days:.1f} days, {result.unusable_dates} UTC dates)"
+            f"{len(streak)} consecutive unusable answers ({last.status}) from "
+            f"{streak[0].at.isoformat()} to {streak[-1].at.isoformat()} "
+            f"({days:.1f} days, {result.unusable_dates} UTC dates)"
         )
         result.reasons.append(basis)
     else:
@@ -345,7 +362,7 @@ def assess(source: str, observations: list[Observation], now: datetime) -> Asses
                 break
             prior.append(obs)
         prior.reverse()
-        if prior and good[0].at - prior[0].at >= INCIDENT_AFTER:
+        if prior and _rank(_streak_stage(prior)[0]) >= _rank("incident"):
             span = good[-1].at - good[0].at
             if len(good) < RECOVERED_MIN_USABLE or span < RECOVERED_MIN_SPAN:
                 stage = "recovering"
@@ -356,6 +373,11 @@ def assess(source: str, observations: list[Observation], now: datetime) -> Asses
                     f"{RECOVERED_MIN_SPAN.total_seconds() / 3600:.0f}h"
                 )
                 result.reasons.append(basis)
+
+    if now - last.at > NOT_CONTACTED_AFTER:
+        result.reasons.append(
+            f"not contacted since {last.at.isoformat()}; the stage is as of that contact"
+        )
 
     # ---- path 2: rolling availability -------------------------------------
     for days in WINDOW_DAYS:

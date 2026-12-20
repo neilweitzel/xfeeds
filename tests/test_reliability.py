@@ -131,37 +131,94 @@ def test_streak_stages_at_each_threshold(days: float, stage: str) -> None:
     assert assess("s", failing_since(days), NOW).stage == stage
 
 
-def test_one_second_before_thirty_days_is_not_yet_eligible() -> None:
-    observations = failing_since(30)
-    start = observations[56].at  # first failure
-    assert assess("s", observations, start + timedelta(days=30) - timedelta(seconds=1)).stage == (
-        "retirement_watch"
-    )
-    assert assess("s", observations, start + timedelta(days=30)).stage == "retirement_eligible"
+def test_one_second_short_of_thirty_days_of_contact_is_not_yet_eligible() -> None:
+    def streak(span: timedelta) -> list[Observation]:
+        start = NOW - span
+        failures = series(start, 121, span / 120, False)
+        return [Observation(start - timedelta(days=1), True, "ok"), *failures]
+
+    short = assess("s", streak(timedelta(days=30) - timedelta(seconds=1)), NOW)
+    assert short.stage == "retirement_watch"
+    assert assess("s", streak(timedelta(days=30)), NOW).stage == "retirement_eligible"
 
 
-def test_a_scheduler_gap_cannot_manufacture_a_month_of_outage() -> None:
-    """Two failures 31 days apart are two observations, not an outage."""
+def test_time_alone_never_advances_a_stage() -> None:
+    """S1: two failures, then no contact at all (key removed, interval cache, outage)."""
+    start = NOW - timedelta(days=40)
+    observations = [
+        Observation(start - timedelta(days=1), True, "ok"),
+        Observation(start, False, "failed"),
+        Observation(start + timedelta(hours=6), False, "failed"),
+    ]
+    for later in (timedelta(days=2), timedelta(days=8), timedelta(days=40)):
+        result = assess("s", observations, start + later)
+        assert result.stage == "recurring", later
+    assert any("not contacted since" in r for r in assess("s", observations, NOW).reasons)
+
+
+def test_a_scheduler_gap_cannot_manufacture_a_long_outage() -> None:
+    """S4: two failures, a 20-day gap with no runs, then one failure."""
+    start = NOW - timedelta(days=20, hours=6)
+    observations = [
+        Observation(start - timedelta(days=1), True, "ok"),
+        Observation(start, False, "failed"),
+        Observation(start + timedelta(hours=6), False, "failed"),
+        Observation(NOW, False, "failed"),
+    ]
+    result = assess("s", observations, NOW)
+    assert result.stage == "persistent"
+    assert result.stage not in ESCALATED
+
+
+def test_two_failures_a_month_apart_are_not_an_outage() -> None:
     observations = [
         Observation(NOW - timedelta(days=40), True, "ok"),
         Observation(NOW - timedelta(days=31), False, "failed"),
         Observation(NOW, False, "failed"),
     ]
-    result = assess("s", observations, NOW)
-    assert result.stage == "retirement_watch"
-    assert result.stage not in {"retirement_eligible", "retirement_overdue"}
-    assert any("eligibility needs" in r for r in result.reasons)
+    assert assess("s", observations, NOW).stage == "incident"
 
 
-def test_eligibility_needs_enough_distinct_utc_dates_not_just_attempts() -> None:
-    """Forty failures crammed into two days, then silence, are not a month of evidence."""
+def test_many_attempts_on_few_dates_are_not_a_month_of_evidence() -> None:
     first = NOW - timedelta(days=31)
     observations = [Observation(first - timedelta(days=1), True, "ok")]
     observations += series(first, 40, timedelta(hours=1), False)
     observations.append(Observation(NOW, False, "failed"))
     result = assess("s", observations, NOW)
-    assert result.unusable_dates < 15
-    assert result.stage == "retirement_watch"
+    assert result.unusable_dates == 3
+    assert result.stage == "persistent"
+
+
+def _spread(dates: int, per_date: int, span_days: int = 30) -> list[Observation]:
+    """Unusable attempts on exactly ``dates`` UTC dates across ``span_days``."""
+    start = datetime(2026, 11, 1, 1, 0, tzinfo=UTC)
+    offsets = {0, span_days} | {round(i * span_days / (dates - 1)) for i in range(1, dates - 1)}
+    days = sorted(offsets)
+    assert len(days) == dates
+    observations = [Observation(start - timedelta(days=1), True, "ok")]
+    for day in days:
+        observations += series(start + timedelta(days=day), per_date, timedelta(hours=1), False)
+    return observations
+
+
+def test_eligibility_attempt_floor_is_exactly_thirty() -> None:
+    start = NOW - timedelta(days=31)
+    for attempts, stage in ((29, "retirement_watch"), (30, "retirement_eligible")):
+        failures = series(start, attempts, timedelta(days=31) / (attempts - 1), False)
+        observations = [Observation(start - timedelta(days=1), True, "ok"), *failures]
+        result = assess("s", observations, failures[-1].at)
+        assert failures[-1].at - failures[0].at > timedelta(days=30)
+        assert result.unusable_dates >= 15
+        assert result.consecutive_unusable == attempts
+        assert result.stage == stage, attempts
+
+
+def test_eligibility_date_floor_is_exactly_fifteen() -> None:
+    for dates, stage in ((14, "retirement_watch"), (15, "retirement_eligible")):
+        observations = _spread(dates, per_date=3)
+        result = assess("s", observations, observations[-1].at)
+        assert result.unusable_dates == dates
+        assert result.stage == stage, dates
 
 
 def test_empty_answers_count_as_unusable() -> None:
@@ -198,6 +255,135 @@ def test_four_quick_answers_are_not_enough_without_eighteen_hours() -> None:
     outage = failing_since(5)
     good = series(NOW + timedelta(hours=1), 4, timedelta(hours=1), True)
     assert assess("s", outage + good, good[-1].at).stage == "recovering"
+
+
+def test_recovery_boundaries_are_exact() -> None:
+    outage = failing_since(5)
+    after = outage[-1].at
+    three = series(after + timedelta(hours=9), 3, timedelta(hours=9), True)
+    assert assess("s", outage + three, three[-1].at).stage == "recovering"
+
+    def four(span: timedelta) -> list[Observation]:
+        return series(after + timedelta(hours=1), 4, span / 3, True)
+
+    short = four(timedelta(hours=18) - timedelta(minutes=1))
+    assert assess("s", outage + short, short[-1].at).stage == "recovering"
+    held = four(timedelta(hours=18))
+    assert assess("s", outage + held, held[-1].at).stage == "healthy"
+
+
+def test_an_outage_shorter_than_a_day_needs_no_recovery_period() -> None:
+    def outage(length: timedelta) -> list[Observation]:
+        start = NOW - timedelta(hours=1) - length
+        return [
+            Observation(start - timedelta(hours=6), True, "ok"),
+            Observation(start, False, "failed"),
+            Observation(start + length, False, "failed"),
+            Observation(NOW, True, "ok"),
+        ]
+
+    assert assess("s", outage(timedelta(hours=23)), NOW).stage == "healthy"
+    assert assess("s", outage(timedelta(hours=24)), NOW).stage == "recovering"
+
+
+def _windowed(
+    days: int,
+    total: int,
+    unusable: int,
+    *,
+    observed_days: int | None = None,
+    alternate: bool = False,
+) -> list[Observation]:
+    """A covered window of ``days`` holding ``total`` contacts, ``unusable`` of them bad.
+
+    The bad answers form two separate outages, so the rate path applies, and
+    neither outage is long enough to move the streak path past ``recurring``.
+    The last contact is usable, so the streak path is not in play at all.
+    ``observed_days`` confines contact to exactly that many UTC dates, ending
+    on NOW's date. ``alternate`` spreads the bad answers evenly instead.
+    """
+    end = NOW - timedelta(minutes=1)
+    if observed_days is None:
+        start = NOW - timedelta(days=days) + timedelta(minutes=1)
+    else:
+        first_date = NOW.date() - timedelta(days=observed_days - 1)
+        start = datetime.combine(first_date, datetime.min.time(), UTC) + timedelta(minutes=30)
+    step = (end - start) / (total - 1)
+    flags = [True] * total
+    if alternate:
+        bad = list(range(0, total - 1, 2))
+        bad += [i for i in range(1, total - 1, 2)][: max(0, unusable - len(bad))]
+        for i in bad[:unusable]:
+            flags[i] = False
+    else:
+        first = unusable // 2
+        for i in range(first):
+            flags[1 + i] = False
+        for i in range(unusable - first):
+            flags[total // 2 + i] = False
+    assert flags[-1] and flags.count(False) == unusable
+    prefix = series(NOW - timedelta(days=days + 20), 10, timedelta(days=1), True)
+    inside = [
+        Observation(start + step * i, ok, "ok" if ok else "failed") for i, ok in enumerate(flags)
+    ]
+    return prefix + inside
+
+
+def test_seven_day_rate_boundary_is_strictly_below_ninety_percent() -> None:
+    at_boundary = assess("s", _windowed(7, 20, 2), NOW)
+    assert at_boundary.windows[7].availability == 0.9
+    assert at_boundary.stage != "reliability_review"
+    assert assess("s", _windowed(7, 20, 3), NOW).stage == "reliability_review"
+
+
+def test_seven_day_window_needs_fourteen_contacts_on_four_days() -> None:
+    thirteen = assess("s", _windowed(7, 13, 4), NOW)
+    assert not thirteen.windows[7].sufficient
+    assert thirteen.stage != "reliability_review"
+    assert assess("s", _windowed(7, 14, 4), NOW).stage == "reliability_review"
+
+    three_days = assess("s", _windowed(7, 14, 4, observed_days=3), NOW)
+    assert three_days.windows[7].days_observed == 3
+    assert not three_days.windows[7].sufficient
+    four_days = assess("s", _windowed(7, 14, 4, observed_days=4), NOW)
+    assert four_days.windows[7].days_observed == 4
+    assert four_days.windows[7].sufficient
+
+
+def test_thirty_day_watch_boundary_is_strictly_below_half() -> None:
+    half = assess("s", _windowed(30, 60, 30), NOW)
+    assert half.windows[30].availability == 0.5
+    assert half.stage == "degraded_reliability"
+    assert assess("s", _windowed(30, 60, 31), NOW).stage == "retirement_watch"
+
+
+def test_sixty_day_eligibility_boundary_is_strictly_below_half() -> None:
+    half = assess("s", _windowed(60, 120, 60, alternate=True), NOW)
+    assert half.windows[60].availability == 0.5
+    assert half.windows[30].availability == 0.5
+    assert half.stage == "degraded_reliability"
+    below = assess("s", _windowed(60, 120, 61, alternate=True), NOW)
+    assert below.windows[30].availability == 0.5
+    assert below.stage == "retirement_eligible"
+
+
+def test_window_start_is_exclusive_and_coverage_includes_it() -> None:
+    start = NOW - timedelta(days=30)
+    observations = [Observation(start, False, "failed"), Observation(NOW, True, "ok")]
+    window = assess("s", observations, NOW).windows[30]
+    assert window.covered
+    assert window.observations == 1
+    later = [Observation(start + timedelta(seconds=1), False, "failed"), observations[1]]
+    window = assess("s", later, NOW).windows[30]
+    assert not window.covered
+    assert window.observations == 2
+
+
+def test_a_window_is_covered_only_if_contact_began_before_it_opened() -> None:
+    observations = _windowed(30, 60, 31)[10:]
+    result = assess("s", observations, NOW)
+    assert not result.windows[30].covered
+    assert result.stage != "retirement_watch"
 
 
 def test_a_flapping_source_is_reviewed_even_though_its_streak_keeps_resetting() -> None:
@@ -493,11 +679,14 @@ def _item(stage: str, escalated: bool | None = None) -> dict[str, Any]:
 
 
 def escalate(
-    tmp_path: Path, sources: dict[str, Any], issues: list[dict[str, Any]]
+    tmp_path: Path,
+    sources: dict[str, Any],
+    issues: list[dict[str, Any]],
+    generated_at: str = "2026-12-20T01:54:31+00:00",
 ) -> list[dict[str, Any]]:
     document = {
         "policy": "ADR-076",
-        "generated_at": "2026-12-20T01:54:31+00:00",
+        "generated_at": generated_at,
         "escalated": sorted(n for n, i in sources.items() if i["escalated"]),
         "sources": sources,
     }
@@ -508,15 +697,26 @@ const input = JSON.parse(fs.readFileSync('input.json', 'utf8'));
 const calls = [];
 const record = name => async args => { calls.push({ name, ...args }); };
 const github = {
-  paginate: async () => input.issues,
+  paginate: async (_fn, params) => {
+    calls.push({ name: 'list', state: params.state, labels: params.labels });
+    return input.issues;
+  },
   rest: { issues: {
     listForRepo: () => {},
     create: record('create'), update: record('update'), createComment: record('comment'),
+    removeLabel: async ({ issue_number, name }) => {
+      calls.push({ name: 'unlabel', issue_number, label: name });
+    },
   } },
 };
 const context = { repo: { owner: 'o', repo: 'r' }, serverUrl: 'https://github.com', runId: 1 };
-const core = { notice: () => {}, warning: () => {}, setFailed: msg => calls.push({ name: 'failed', msg }) };
-require(process.argv[1])({ github, context, core, document: input.document })
+const core = {
+  notice: () => {},
+  warning: msg => calls.push({ name: 'warning', msg }),
+  setFailed: msg => calls.push({ name: 'failed', msg }),
+};
+const now = Date.parse('2026-12-20T03:00:00Z');
+require(process.argv[1])({ github, context, core, document: input.document, now })
   .then(() => console.log(JSON.stringify(calls)))
   .catch(err => { console.error(err); process.exitCode = 1; });
 """
@@ -528,17 +728,29 @@ require(process.argv[1])({ github, context, core, document: input.document })
         check=True,
     )
     calls: list[dict[str, Any]] = json.loads(result.stdout)
+    listed = calls.pop(0) if calls and calls[0]["name"] == "list" else None
+    if listed is not None:
+        assert listed == {"name": "list", "state": "all", "labels": "automated"}
     return calls
 
 
 TITLE = "xfeeds: source reliability review: "
 
 
-def _issue(number: int, name: str, stage: str) -> dict[str, Any]:
+def _issue(
+    number: int,
+    name: str,
+    stage: str,
+    state: str = "open",
+    labels: tuple[str, ...] = ("automated",),
+    title: str | None = None,
+) -> dict[str, Any]:
     return {
         "number": number,
-        "title": TITLE + name,
-        "body": f"<!-- xfeeds-reliability-stage: {stage} -->\nold",
+        "state": state,
+        "labels": [{"name": label} for label in labels],
+        "title": title if title is not None else TITLE + name,
+        "body": f"<!-- xfeeds-reliability: source={name} stage={stage} -->\nold",
     }
 
 
@@ -552,11 +764,11 @@ def test_escalated_source_opens_one_labelled_issue_with_a_disposition(tmp_path: 
     assert calls[0]["title"] == TITLE + "sblam"
     assert calls[0]["labels"] == ["automated"]
     assert "A disposition is required" in calls[0]["body"]
-    assert "<!-- xfeeds-reliability-stage: retirement_eligible -->" in calls[0]["body"]
+    assert "<!-- xfeeds-reliability: source=sblam stage=retirement_eligible -->" in calls[0]["body"]
 
 
 def test_watching_stages_do_not_open_issues(tmp_path: Path) -> None:
-    sources = {name: _item(name) for name in ("incident", "persistent", "recovering")}
+    sources = {name: _item(name) for name in ("incident", "persistent", "recovering", "degraded")}
     assert escalate(tmp_path, sources, []) == []
 
 
@@ -572,9 +784,10 @@ def test_same_stage_updates_silently_and_a_new_stage_comments(tmp_path: Path) ->
     assert "upstream_review -> **retirement_watch**" in moved[1]["body"]
 
 
-def test_issue_stays_open_while_recovering_and_closes_once_recovery_holds(tmp_path: Path) -> None:
-    recovering = escalate(tmp_path, {"x": _item("recovering")}, [_issue(5, "x", "upstream_review")])
-    assert all(c.get("state") != "closed" for c in recovering)
+def test_issue_closes_only_when_healthy(tmp_path: Path) -> None:
+    for stage in ("recovering", "degraded", "recurring", "incident"):
+        calls = escalate(tmp_path, {"x": _item(stage)}, [_issue(5, "x", "upstream_review")])
+        assert all(c.get("state") != "closed" for c in calls), stage
 
     healed = escalate(tmp_path, {"x": _item("healthy")}, [_issue(5, "x", "recovering")])
     assert [c["name"] for c in healed] == ["comment", "update"]
@@ -584,13 +797,92 @@ def test_issue_stays_open_while_recovering_and_closes_once_recovery_holds(tmp_pa
 def test_retired_source_issue_closes_and_unrelated_issues_are_untouched(tmp_path: Path) -> None:
     issues = [
         _issue(5, "gone", "retirement_eligible"),
-        {"number": 6, "title": "xfeeds: heartbeat health check failed", "body": ""},
+        {
+            "number": 6,
+            "state": "open",
+            "title": "xfeeds: heartbeat health check failed",
+            "body": "",
+        },
         {**_issue(7, "pr", "retirement_eligible"), "pull_request": {}},
+        _issue(8, "old", "retirement_eligible", state="closed"),
     ]
     calls = escalate(tmp_path, {"live": _item("healthy")}, issues)
     assert {c["issue_number"] for c in calls} == {5}
     assert calls[-1]["state"] == "closed"
     assert "no longer assessed" in calls[0]["body"]
+
+
+def test_duplicate_open_issues_are_closed_into_the_oldest(tmp_path: Path) -> None:
+    issues = [_issue(9, "x", "upstream_review"), _issue(4, "x", "upstream_review")]
+    calls = escalate(tmp_path, {"x": _item("upstream_review")}, issues)
+    assert calls[0] == {**calls[0], "name": "comment", "issue_number": 9}
+    assert "Duplicate of #4" in calls[0]["body"]
+    assert calls[1] == {**calls[1], "name": "update", "issue_number": 9, "state": "closed"}
+    assert all(c["issue_number"] in {4, 9} for c in calls)
+    assert calls[-1]["issue_number"] == 4 and "state" not in calls[-1]
+
+
+def test_a_retitled_issue_is_still_found_by_its_marker(tmp_path: Path) -> None:
+    renamed = _issue(5, "x", "upstream_review", title="Carpathian outage, waiting on vendor")
+    calls = escalate(tmp_path, {"x": _item("upstream_review")}, [renamed])
+    assert [c["name"] for c in calls] == ["update"]
+    assert calls[0]["issue_number"] == 5
+
+
+def test_a_closed_issue_is_reopened_instead_of_duplicated(tmp_path: Path) -> None:
+    issues = [_issue(3, "x", "healthy", state="closed"), _issue(5, "x", "healthy", state="closed")]
+    calls = escalate(tmp_path, {"x": _item("upstream_review")}, issues)
+    assert [c["name"] for c in calls] == ["update", "comment"]
+    assert calls[0]["issue_number"] == 5 and calls[0]["state"] == "open"
+    assert "Reopened" in calls[1]["body"]
+
+
+def test_a_recorded_exception_keeps_the_issue_closed(tmp_path: Path) -> None:
+    excepted = _issue(
+        5,
+        "x",
+        "retirement_eligible",
+        state="closed",
+        labels=("automated", "reliability-exception"),
+    )
+    excepted["closed_at"] = "2026-11-21T03:00:01Z"  # 29 days, 23:59:59 before NOW
+    assert escalate(tmp_path, {"x": _item("retirement_eligible")}, [excepted]) == []
+
+    moved = escalate(tmp_path, {"x": _item("retirement_overdue")}, [excepted])
+    assert [c["name"] for c in moved] == ["update", "comment"]
+    assert all("state" not in c for c in moved)
+    assert "exception" in moved[1]["body"]
+
+
+def test_an_exception_expires_after_thirty_days(tmp_path: Path) -> None:
+    excepted = _issue(
+        5,
+        "x",
+        "retirement_eligible",
+        state="closed",
+        labels=("automated", "reliability-exception"),
+    )
+    excepted["closed_at"] = "2026-11-20T02:59:59Z"
+    calls = escalate(tmp_path, {"x": _item("retirement_eligible")}, [excepted])
+    assert [c["name"] for c in calls] == ["unlabel", "update", "comment"]
+    assert calls[0] == {"name": "unlabel", "issue_number": 5, "label": "reliability-exception"}
+    assert calls[1]["state"] == "open"
+    assert "Exception expired" in calls[2]["body"]
+
+    # An expired exception on a source that is no longer escalated is left alone.
+    assert (
+        escalate(tmp_path, {"x": _item("retirement_eligible", escalated=False)}, [excepted]) == []
+    )
+
+
+def test_an_old_assessment_is_not_acted_on(tmp_path: Path) -> None:
+    calls = escalate(
+        tmp_path,
+        {"x": _item("retirement_eligible")},
+        [],
+        generated_at="2026-12-17T00:00:00+00:00",
+    )
+    assert [c["name"] for c in calls] == ["warning"]
 
 
 def test_reliability_job_is_separate_from_the_heartbeat_and_cannot_mask_it() -> None:

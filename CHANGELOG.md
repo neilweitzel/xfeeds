@@ -16,11 +16,14 @@ six hours by design. A consumer pinning a tag still fetches the same live URLs.
   records a per-source outcome (`source_status`), and every run writes
   `feeds/source-reliability.json` with a stage per enabled, unexpired source,
   from `healthy` to `retirement_overdue`. Only runs that contacted the upstream
-  count. The run report gains `~ reliability:` lines once a pattern exists, and
+  count, and a streak is measured between contacts, so time without contact
+  never advances a stage. The run report gains `~ reliability:` lines once a pattern exists, and
   the manifest reports `skipped_by_interval` per source.
 - A `reliability` job in `heartbeat.yml` keeps one `automated` issue per
-  escalated source, updated silently, commented only on stage changes, and closed
-  once recovery holds. It never edits `sources.yaml`.
+  escalated source, reopened rather than duplicated, updated silently, commented
+  only on stage changes, and closed only once the source is healthy or leaves
+  assessment. A `reliability-exception` label holds a closed issue for 30 days.
+  It never edits `sources.yaml`.
 - `scripts/backfill_source_status.py` backfills `source_status` from committed run
   reports so existing outages are credited from their real start.
 - The quarterly source-review issue asks for a disposition on every escalated

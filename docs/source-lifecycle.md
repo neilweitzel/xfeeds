@@ -247,36 +247,44 @@ Only completed refreshes that **contacted** the upstream. `ok` and `stale` are
 usable; `failed` and `empty` are unusable. Not observations: runs where the
 source was not configured, `skipped` (no API key), `held` (the
 `min_interval_seconds` cache answered), and `expired` (governed by ADR-059). A
-missed or stood-down schedule writes no history entry, so a scheduler outage can
-never count against a provider.
+missed or stood-down schedule writes no history entry, and stages are measured
+between contacts (below), so a scheduler outage can never count against a
+provider.
 
 ### Stages
 
 Two paths are evaluated and the more severe wins.
 
-**Continuous outage**, measured from the first unusable answer of the current
-unbroken streak:
+**Continuous outage.** The current unbroken run of unusable answers, measured
+from its first contact to its **last contact**, never to the current time. Time
+with no contact at all (a scheduler outage, a removed key, the interval cache)
+cannot advance a stage; the assessment says when a source has not been
+contacted for more than two days. Each stage needs its span **and** its floors
+of unusable attempts and distinct UTC dates:
 
-| Elapsed | Stage | Action |
-|---|---|---|
-| first unusable answer | `degraded` | per-source run-report line, as before |
-| 2 consecutive | `recurring` | run-report reliability line |
-| 24 hours | `incident` | run-report reliability line |
-| 72 hours | `persistent` | run-report reliability line |
-| 7 days | `upstream_review` | **issue opens**: establish ownership with evidence |
-| 14 days | `retirement_watch` | issue: prepare the disposition and coverage impact |
-| 30 days, with at least 30 unusable attempts on at least 15 distinct UTC dates | `retirement_eligible` | issue: **disposition required** |
-| 60 days, same floors | `retirement_overdue` | retire unless an approved exception is in force |
+| Span between contacts | Attempts | UTC dates | Stage | Action |
+|---|---|---|---|---|
+| first unusable answer | 1 | | `degraded` | per-source run-report line, as before |
+| any | 2 | | `recurring` | run-report reliability line |
+| 24 hours | 2 | 1 | `incident` | run-report reliability line |
+| 72 hours | 3 | 2 | `persistent` | run-report reliability line |
+| 7 days | 8 | 4 | `upstream_review` | **issue opens**: establish ownership with evidence |
+| 14 days | 15 | 8 | `retirement_watch` | issue: prepare the disposition and coverage impact |
+| 30 days | 30 | 15 | `retirement_eligible` | issue: **disposition required** |
+| 60 days | 60 | 30 | `retirement_overdue` | retire unless an unexpired exception is in force |
 
-The attempt and date floors stop sparse or interrupted history from passing as a
-month-long outage. Past 30 days without them, the source stays at
-`retirement_watch` and the reason says what is missing.
+Every threshold is inclusive (a span of exactly 30 days with exactly 30 attempts
+on exactly 15 dates is eligible). The floors stop sparse or interrupted history
+from passing as a long outage; at the production cadence a real outage meets
+each one several times over. A source that reaches a span without its floors
+stays at the previous stage, and the reason says what is missing.
 
 **Flapping**, for sources that recover just often enough to reset a streak. A
 rate only counts when the window has at least the minimum contact (14, 60, 120
-observations for 7, 30, 60 days, on at least half the window's days), the source
-was already observed when the window opened, and the window holds **at least two
-separate outages**. One continuous outage belongs to the streak path, and once
+observations for 7, 30, 60 days, on at least half the window's UTC days), the
+source was already observed at or before the instant the window opened (the
+window itself excludes that instant), and the window holds **at least two
+separate outages**. A rate exactly at a threshold does not trigger it. One continuous outage belongs to the streak path, and once
 it recovers the recovery rules decide when it is over.
 
 | Window | Availability below | Stage |
@@ -286,21 +294,37 @@ it recovers the recovery rules decide when it is over.
 | 30 days | 50% | `retirement_watch` (issue) |
 | 60 days | 50% | `retirement_eligible` (issue) |
 
-**Recovery.** One usable answer after an outage of 24 hours or more is
-`recovering`, not healthy. The incident closes after 4 consecutive usable
-answers spanning at least 18 hours. Operational recovery is not re-admission: an
+**Recovery.** One usable answer after an outage that had reached `incident` (by
+the same span and floors) is `recovering`, not healthy. It becomes `healthy`
+after 4 consecutive usable answers spanning at least 18 hours between the first
+and the fourth. A shorter outage needs no recovery period. Operational recovery is not re-admission: an
 expired source still needs its `reviewed_on` review, and a retired one a
 reviewed reactivation PR.
 
 ### Escalation
 
 The `reliability` job in `heartbeat.yml` reads the committed assessment every
-six hours, inside GitHub like the rest of the automation. It keeps one issue per
-source, titled `xfeeds: source reliability review: <source>` and labelled
-`automated`: opened at an escalated stage, updated silently while the stage
-holds, commented on only when the stage changes, and closed automatically once a
-recovery has held or the source is retired or expired. It never edits
-`sources.yaml`.
+six hours, inside GitHub like the rest of the automation, and ignores an
+assessment more than 48 hours old. It keeps one issue per source, labelled
+`automated` and identified by a hidden marker naming the source (the title
+`xfeeds: source reliability review: <source>` is only a fallback, so retitling
+does not fork the thread):
+
+- opened when the source reaches an escalated stage; if an earlier issue exists
+  it is reopened rather than duplicated, and duplicate open issues are closed
+  into the oldest;
+- updated silently while the stage holds, commented on when it changes;
+- closed automatically only when the source is `healthy` (a recovery that has
+  held) or has left assessment (retired, or expired under ADR-059). A source
+  that is `recovering`, `degraded`, or below the escalation stages keeps its
+  issue open;
+- an exception is recorded by labelling the issue `reliability-exception` and
+  closing it. While the label is on a closed issue it is never reopened; stage
+  changes are still noted on it. Thirty days after it was closed, if the source
+  is still escalated, the label is removed and the issue reopened, so an
+  exception cannot outlive its term without a new decision.
+
+It never edits `sources.yaml`.
 
 ### Ownership comes before retirement
 
@@ -341,10 +365,19 @@ does not.
 
 ### Limits
 
-History before 2026-12-20 was backfilled from committed run reports
-(`scripts/backfill_source_status.py`). Those reports do not record the
-min-interval cache, so backfilled interval-held runs appear as their status.
-That can only overstate availability. The dashboard is deliberately unchanged;
+History before ADR-076 was backfilled from committed run reports
+(`scripts/backfill_source_status.py`) in the same commit that introduced it, so
+the assessment had its full retained history from its first run. Those reports
+do not record the min-interval cache, so backfilled interval-held runs appear as
+their status. That can only overstate availability.
+
+A run that aborts (for example on the churn guard) writes no history entry, so
+its contact is not counted either way; this undercounts and never escalates.
+
+Low-cadence sources, such as `stopforumspam` (a 12-hour minimum interval) and
+keyed sources with tight daily quotas, contact the upstream at most about twice a day.
+They can fall short of the rate windows' contact minimums and so may rarely be
+judged on rates; the continuous-outage path still applies to them in full. The dashboard is deliberately unchanged;
 the run report, the JSON assessment, and the issues carry this.
 
 ---

@@ -9,6 +9,7 @@ still corroborate an indicator without its rows ever being published. Filtering
 happens last so nothing downstream can reintroduce an allowlisted address.
 """
 
+import contextlib
 import ipaddress
 import json
 from dataclasses import dataclass, field
@@ -693,8 +694,11 @@ def run(
             json.dumps(reliability, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
         report.reliability = report_lines(reliability)
-    except (OSError, ValueError, TypeError, KeyError) as exc:
+    except Exception as exc:  # noqa: BLE001 - reporting must never stop a publish
         logger.warning("reliability_failed", error=str(exc))
+        # A stale assessment left behind would keep driving escalation issues.
+        with contextlib.suppress(OSError):
+            (feeds_dir / RELIABILITY_PATH).unlink(missing_ok=True)
 
     (feeds_dir / "run-report.txt").write_text(report.summary() + "\n", encoding="utf-8")
 
