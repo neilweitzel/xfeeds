@@ -13,6 +13,7 @@ silently drops every record for that source. That is why the response body is
 persisted alongside the validators rather than only the headers.
 """
 
+import contextlib
 import gzip
 import hashlib
 import json
@@ -106,14 +107,18 @@ def _read_cache(config: SourceConfig) -> tuple[dict[str, Any], bytes | None]:
     return meta, body
 
 
+TOMBSTONE: dict[str, Any] = {"url": ""}
+"""Metadata that vouches for no URL, so any body beside it is ignored everywhere."""
+
+
 def _write_cache(config: SourceConfig, meta: dict[str, Any], body: bytes | None) -> None:
     """Persist the response body, then the metadata that describes it.
 
-    The body goes first, through a temporary file and an atomic rename, because
-    the metadata's ``url`` is a claim about the body file (ADR-075). If the body
-    cannot be written, the old body is discarded so the claim cannot point at
-    another URL's data; if even that fails, the metadata is removed and the next
-    run starts cold.
+    The metadata's ``url`` is a claim about the body file (ADR-075), so a body is
+    never replaced while an old claim stands: the claim is withdrawn first (a
+    tombstone), then the body is replaced atomically, then the new claim is
+    written. A failure at any step leaves either the old consistent pair or a
+    tombstone, never metadata naming one URL beside another URL's body.
     """
     meta_path, body_path = _cache_paths(config)
     try:
@@ -122,21 +127,33 @@ def _write_cache(config: SourceConfig, meta: dict[str, Any], body: bytes | None)
         logger.warning("cache_write_failed", source=config.name, error=str(e))
         return
     if body is not None:
+        if not _write_meta(meta_path, TOMBSTONE):
+            # The old claim cannot be withdrawn, so the old body must stay with it.
+            logger.warning("cache_write_failed", source=config.name, error="meta not writable")
+            return
         tmp_path = body_path.with_name(body_path.name + ".tmp")
         try:
             tmp_path.write_bytes(body)
             os.replace(tmp_path, body_path)
         except OSError as e:
             # A cache write failure must not fail the run - we simply lose the
-            # optimisation on the next pass.
+            # optimisation on the next pass. The tombstone already disowns
+            # whatever body is left.
             logger.warning("cache_write_failed", source=config.name, error=str(e))
-            if not _forget_body(config):
-                _forget_meta(config)
-                return
+            with contextlib.suppress(OSError):
+                tmp_path.unlink(missing_ok=True)
+            return
+    if not _write_meta(meta_path, meta):
+        logger.warning("cache_write_failed", source=config.name, error="meta not writable")
+        _disown(config)
+
+
+def _write_meta(meta_path: Path, meta: dict[str, Any]) -> bool:
     try:
         meta_path.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
-    except OSError as e:
-        logger.warning("cache_write_failed", source=config.name, error=str(e))
+    except OSError:
+        return False
+    return True
 
 
 def _forget_body(config: SourceConfig) -> bool:
@@ -155,9 +172,15 @@ def _forget_body(config: SourceConfig) -> bool:
     return True
 
 
-def _forget_meta(config: SourceConfig) -> None:
-    """Last resort when a stale body cannot be removed: drop the claim about it."""
+def _disown(config: SourceConfig) -> None:
+    """Make sure no metadata vouches for the body on disk.
+
+    A tombstone is preferred to deleting the metadata: an entry with no metadata
+    reads as a legacy entry, whose body stale fallback would still use.
+    """
     meta_path, _ = _cache_paths(config)
+    if _write_meta(meta_path, TOMBSTONE):
+        return
     try:
         meta_path.unlink(missing_ok=True)
     except OSError as e:
@@ -269,7 +292,7 @@ def fetch_source(config: SourceConfig, defaults: DefaultsConfig) -> CollectorRes
                     if _forget_body(config):
                         _write_cache(config, {"last_fetch_time": now, "url": config.url}, None)
                     else:
-                        _forget_meta(config)
+                        _disown(config)
                     return CollectorResult(
                         success=False,
                         error="upstream returned 304 but no cached body is available",

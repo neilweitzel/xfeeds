@@ -2712,10 +2712,13 @@ records the URL it describes:
 - Entries written before this change have no URL. They keep the interval,
   because it protects AbuseIPDB's five calls a day, but send no validators, which
   costs one full download per source.
-- The body is written before the metadata that names its URL, through a
-  temporary file and an atomic rename. If it cannot be written, the old body is
-  removed; if that also fails, the metadata is removed, so no entry can vouch
-  for another URL's body after a disk or permission error.
+- A body is never replaced while metadata still names the old URL. The old
+  claim is withdrawn first with a tombstone (`{"url": ""}`, which vouches for no
+  URL), the body is replaced through a temporary file and an atomic rename, and
+  only then is the new metadata written. A failure at any step leaves the old
+  consistent pair or a tombstone, never one URL's metadata beside another URL's
+  body, so no disk or permission error can turn into substitution. The cost on
+  that failure path is a fresh download next run.
 - The registry rejects combinations the single-entry cache cannot honour:
   `levels` with `min_interval_seconds` (each level would replace the other's
   entry, so the interval could never apply), literal `{{`/`}}`, and any

@@ -17,6 +17,7 @@ import json
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -380,12 +381,14 @@ def test_failed_body_write_cannot_leave_metadata_pointing_at_an_old_body(
     fresh = fetch_source(today, DEFAULTS)
     assert fresh.content == b"5.6.7.8\n"  # this run still uses what it downloaded
 
-    held = fetch_source(today, DEFAULTS)
-    assert held.content != b"1.2.3.4\n"
-    assert held.success is False and held.skipped_by_interval is True
+    # The tombstone disowns the stuck body, so the next run fetches instead.
+    httpx_mock.add_response(url=today.url, content=b"5.6.7.8\n")
+    again = fetch_source(today, DEFAULTS)
+    assert again.content == b"5.6.7.8\n"
+    assert again.skipped_by_interval is False
 
 
-def test_when_the_old_body_cannot_be_removed_the_metadata_goes_instead(
+def test_when_the_new_body_cannot_be_written_a_tombstone_disowns_the_old_one(
     httpx_mock: HTTPXMock, cache: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Neither the new body nor the removal of the old one can be written.
@@ -415,7 +418,8 @@ def test_when_the_old_body_cannot_be_removed_the_metadata_goes_instead(
 
     meta_path, body_path = base._cache_paths(today)
     assert body_path.read_bytes() == b"1.2.3.4\n"  # the stale body really is stuck
-    assert not meta_path.exists()
+    assert json.loads(meta_path.read_text()) == base.TOMBSTONE
+    assert not body_path.with_name(body_path.name + ".tmp").exists()
 
     httpx_mock.add_response(url=today.url, content=b"5.6.7.8\n")
     again = fetch_source(today, DEFAULTS)
@@ -438,3 +442,76 @@ def test_legacy_entry_receiving_an_unrequested_304_fails_instead_of_serving_its_
     assert "if-none-match" not in httpx_mock.get_requests()[0].headers
     assert result.success is False and result.content == b""
     assert not body_path.exists()
+
+
+def test_failed_meta_write_after_a_body_write_cannot_pair_one_url_with_anothers_body(
+    httpx_mock: HTTPXMock, cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ipsum-style alternation: L8 cached with an ETag, then L3's meta write fails.
+
+    Without the tombstone, the next L8 request sent L8's ETag, got a 304, and was
+    handed L3's body as L8's.
+    """
+    level8 = _source("https://example.com/levels/8.txt")
+    level3 = _source("https://example.com/levels/3.txt")
+    httpx_mock.add_response(url=level8.url, content=b"8.8.8.8\n", headers={"ETag": '"e8"'})
+    fetch_source(level8, DEFAULTS)
+
+    real_write_text = Path.write_text
+
+    def fail_second_meta_write(self: Path, data: str, *args: Any, **kwargs: Any) -> int:
+        # Every metadata write fails except a tombstone, so L3's real claim is lost.
+        if self.name.endswith(".meta.json") and json.loads(data) != base.TOMBSTONE:
+            raise OSError(28, "No space left on device")
+        return real_write_text(self, data, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", fail_second_meta_write)
+    httpx_mock.add_response(url=level3.url, content=b"3.3.3.3\n")
+    fetch_source(level3, DEFAULTS)
+    monkeypatch.setattr(Path, "write_text", real_write_text)
+
+    httpx_mock.add_response(url=level8.url, content=b"8.8.8.8\n")
+    served = fetch_source(level8, DEFAULTS)
+    assert "if-none-match" not in httpx_mock.get_requests()[-1].headers
+    assert served.content == b"8.8.8.8\n"
+
+
+def test_unremovable_body_on_an_unrequested_304_is_disowned(
+    httpx_mock: HTTPXMock, cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _source("https://example.com/legacy.txt", allow_stale_fallback=True)
+    meta_path, body_path = base._cache_paths(source)
+    cache.mkdir(parents=True)
+    meta_path.write_text(json.dumps({"last_fetch_time": 0}), encoding="utf-8")
+    body_path.write_bytes(b"1.2.3.4\n")
+    real_unlink = Path.unlink
+
+    def unlink_except_bodies(self: Path, missing_ok: bool = False) -> None:
+        if self.suffix == ".body":
+            raise OSError(13, "Permission denied")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", unlink_except_bodies)
+    httpx_mock.add_response(status_code=304)
+    assert fetch_source(source, DEFAULTS).success is False
+    assert json.loads(meta_path.read_text()) == base.TOMBSTONE
+
+    # Even stale fallback, the last consumer of a legacy body, must now ignore it.
+    for _ in range(DEFAULTS.retries):
+        httpx_mock.add_response(status_code=503)
+    failed = fetch_source(source, DEFAULTS)
+    assert failed.stale_fallback is False and failed.content == b""
+
+
+def test_registry_rejects_literal_braces_in_allowlist_urls() -> None:
+    from xfeeds.models import AllowlistSourceConfig
+
+    with pytest.raises(ValidationError, match="may not use placeholders"):
+        Registry(
+            version=1,
+            defaults=DEFAULTS,
+            sources=[],
+            allowlist_sources=[
+                AllowlistSourceConfig(name="a", parser="plain_text", url="https://e.com/{{x}}")
+            ],
+        )
