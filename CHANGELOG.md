@@ -775,7 +775,8 @@ to `1.0.0` unchanged.
   by manual review get a regression test.
 - No unit test touches the network.
 
-[Unreleased]: https://github.com/neilweitzel/xfeeds/compare/v1.1.0-rc.5...HEAD
+[Unreleased]: https://github.com/neilweitzel/xfeeds/compare/v1.1.0-rc.6...HEAD
+[1.1.0-rc.6]: https://github.com/neilweitzel/xfeeds/releases/tag/v1.1.0-rc.6
 [1.1.0-rc.5]: https://github.com/neilweitzel/xfeeds/releases/tag/v1.1.0-rc.5
 [1.1.0-rc.4]: https://github.com/neilweitzel/xfeeds/releases/tag/v1.1.0-rc.4
 [1.1.0-rc.3]: https://github.com/neilweitzel/xfeeds/releases/tag/v1.1.0-rc.3

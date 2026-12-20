@@ -40,8 +40,9 @@ Four were not:
 ### `dshield_attacks`: ours
 
 - 12 empty runs since admission, all between 00:02 and 05:02. A further 76 of the
-  177 non-empty runs parsed fewer than 9,990 rows, and 10 parsed fewer than
-  1,000, all between 00:48 and 07:41.
+  177 non-empty runs parsed fewer than 9,990 rows, at almost every hour of the
+  day, and 10 parsed fewer than 1,000; those 10 all fell between 00:48 and
+  07:41.
 - The logs show HTTP 200 with no malformed-row, row-age, or payload-shape
   warning, so the parser received an empty JSON array.
 - Runner probe at 03:19: the undated endpoint returned 0 rows, the endpoint dated
@@ -68,8 +69,9 @@ Four were not:
 ### `jacobrakai_honeypot`: upstream, monitored
 
 - HTTP 530 since 2026-12-18 17:42, after the last usable answer at 11:22 that
-  day. The runner gets Cloudflare `error code: 1033` for both the feed and the
-  site root: the origin's Cloudflare Tunnel is down.
+  day. The runner gets HTTP 530 for both the feed and the site root, and the
+  feed's body is Cloudflare `error code: 1033`: the origin's Cloudflare Tunnel
+  is down.
 - Before the outage it was reported `stale` in 26 of 64 runs between 2026-11-20
   and 2026-12-18, an evidence-freshness matter that ADR-052/053 already handle.
 - Left enabled. ADR-076 measures a streak between contacts, so if the outage
@@ -100,16 +102,19 @@ No two of the four failures share a cause:
   and an empty array.
 
 Nothing under `src/`, `sources.yaml`, `.github/workflows/`, or the dependencies
-changed in the days before any onset. The nearest change, #80 (2026-11-21
-00:10), came after Sblam's onset and touched only the Pages deploy.
+changed in the days before any onset. The nearest changes, #80 and #81
+(2026-11-21), came after Sblam's onset and touched only the Pages and refresh
+deploy steps and the version; nothing else changed until #85 (2026-12-20),
+after every onset.
 
 ### Other sources in the 90-day audit
 
-- `threatfox`: 4 `incomplete chunked read` failures, 2026-11-22 to 11-25, then
-  recovered. Transient.
-- `greensnow`: 10 HTTP 503s, mid-November, then recovered. Transient.
-- `ipthreat`: about 3,000 rows a run logged as malformed are well-formed CIDRs and
-  ranges. They are still excluded, now counted as such (ADR-078).
+- `threatfox`: 4 `incomplete chunked read` failures, 2026-11-22 to 11-25, and
+  one HTTP 502 on 2026-09-26, each recovered. Transient.
+- `greensnow`: 10 HTTP 503s, scattered from 2026-09-21 to 11-16, each recovered
+  by the next run. Transient.
+- `ipthreat`: 3,160 rows logged as malformed on 2026-12-20 are well-formed CIDRs
+  and ranges. They are still excluded, now counted as such (ADR-078).
 
 ### Dashboard showing an older build
 
@@ -142,6 +147,9 @@ The full rules are in
   ran at 03:19. Check the first rc.6 refreshes in that window. An empty
   completed day would still be reported as `empty`.
 - **`jacobrakai_honeypot` and `carpathian`.** These need nothing manual unless
-  their issues open; the dates are above.
+  their issues open; the dates are above. If the `jacobrakai_honeypot` issue
+  opens, check whether its GitHub repository
+  (`jacobyoby/honeypot-blocklist`, which answered HTTP 200 during the probe) is
+  a maintained alternative endpoint before any retirement decision.
 - **IPThreat range ingestion.** A possible future proposal with its own
   measurement. It is not scheduled.

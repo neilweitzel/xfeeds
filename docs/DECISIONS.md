@@ -2883,12 +2883,13 @@ quarterly review on 2027-01-08 re-probes it.
 
 **Date:** 2026-12-20. **Status:** Accepted for v1.1.0-rc.6.
 
-**Finding.** The source audit behind ADR-076 found `ipthreat` reporting about
-3,000 `malformed_lines` every run (2,732 on 2026-11-25, 3,160 on 2026-12-20). They
-are not malformed. `threat-0.txt` on 2026-12-20 carried 2,029 hyphenated ranges
-(`45.227.254.153-45.227.254.154`) and 1,131 CIDRs (`146.70.173.64/31`), many at
-the top threat level, which the single-address parser rejects. A warning that
-fires every run for a known reason trains people to ignore it, and the real
+**Finding.** The source audit behind ADR-076 found `ipthreat` reporting 3,160
+`malformed_lines` on 2026-12-20 (earlier counts are in production logs only, not
+in the committed run reports). They are not malformed. `threat-0.txt` on
+2026-12-20 carried 2,029 hyphenated ranges (`45.227.254.153-45.227.254.154`) and
+1,131 CIDRs (`146.70.173.64/31`), many at the top threat level, which the
+single-address parser rejects. A warning that fires on every run that carries
+such rows, for a known reason, trains people to ignore it, and the real
 signal it exists for, a changed format, would then be missed.
 
 **Decision.** Keep excluding them, and say so. Ingesting ranges is a change to
