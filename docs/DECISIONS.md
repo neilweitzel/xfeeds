@@ -2838,3 +2838,71 @@ On the backfilled production history it reproduces the manual figures:
 
 **Burn-in.** `src/` and `.github/workflows/` change; part of
 v1.1.0-rc.6.
+
+## ADR-077: Retire Sblam after a confirmed upstream outage
+
+**Date:** 2026-12-20. **Status:** Accepted for v1.1.0-rc.6. First disposition
+under ADR-076. Supersedes the admission in ADR-065.
+
+**Evidence.** Last usable answer 2026-11-19 03:23 UTC. From 2026-11-19 12:59 UTC,
+71 consecutive failed attempts on 32 UTC dates over 30.5 days; ADR-076 stage
+`retirement_eligible` on the backfilled history, matching a manual
+reconstruction from the committed run reports. 67 of the failures are
+`CERTIFICATE_VERIFY_FAILED`; the other 4 are `Network is unreachable`.
+
+**Ownership.** The upstream's. The GitHub-hosted runner probe
+([run 50574936381](https://github.com/neilweitzel/xfeeds/actions/runs/50574936381))
+found the IPv4 server, 83.169.2.68, presenting a certificate for `crates.rs`
+(not `sblam.com`), expired 2018-08-01, issued by Let's Encrypt Authority X3 under
+the retired DST Root X3. OpenSSL reports both "unable to get local issuer
+certificate" and "certificate has expired"; curl reports a hostname mismatch;
+Python reports the same error as production. The `Network is unreachable`
+failures are the runner trying the published IPv6 address,
+2a01:488:66:1000:53a9:244:0:1, with no IPv6 route, so they say nothing about the
+upstream. The configured URL is the one the service documents; its pages
+document no alternative; nothing on our side changed at the onset; and no other
+source failed the same way.
+
+**Decision.** `enabled: false`, with the evidence in `notes`, so the entry stays
+and a discovery sweep does not re-add it unknowingly. TLS verification is not
+relaxed and plain HTTP is not used: an answer we cannot authenticate is not
+evidence. Re-probe once at each quarterly review; a valid certificate is the
+prompt to run admission again, not a reactivation.
+
+**Impact.** None on published output. The source has contributed nothing since
+2026-11-19, it was scoring-only (`redistribute: false`) and so never an
+admitting class, and it appears nowhere in the current feeds or contribution
+statistics. Voting classes go from 17 to 16 (9 admitting, 7 voting-only). Its
+spam-source corroboration is still covered by `stopforumspam` (72.5% of Sblam's
+hosts at admission), so no off-cycle discovery review is opened; the next
+quarterly review on 2027-01-08 re-probes it.
+
+**Burn-in.** `sources.yaml` changes; part of v1.1.0-rc.6.
+
+## ADR-078: IPThreat range rows stay out of scoring, and are counted as such
+
+**Date:** 2026-12-20. **Status:** Accepted for v1.1.0-rc.6.
+
+**Finding.** The source audit behind ADR-076 found `ipthreat` reporting about
+3,000 `malformed_lines` every run (2,732 on 2026-11-25, 3,160 on 2026-12-20). They
+are not malformed. `threat-0.txt` on 2026-12-20 carried 2,029 hyphenated ranges
+(`45.227.254.153-45.227.254.154`) and 1,131 CIDRs (`146.70.173.64/31`), many at
+the top threat level, which the single-address parser rejects. A warning that
+fires every run for a known reason trains people to ignore it, and the real
+signal it exists for, a changed format, would then be missed.
+
+**Decision.** Keep excluding them, and say so. Ingesting ranges is a change to
+scoring inputs: a range from one class has to be expanded or matched against
+single addresses from the others, which interacts with the CIDR width cap,
+corroboration, and the allowlist, and it would move published output in a
+release whose purpose is reliability. That needs its own measured proposal.
+Until then, well-formed ranges and CIDRs are logged as
+`ipthreat_range_rows_not_ingested` with a count, and `malformed_lines` counts only
+lines that are not addresses, networks, or ascending ranges.
+
+**Verification.** On the live 2026-12-20 file, the parser yields 3,058 records,
+the same as production that day, with 3,160 range rows and 0 malformed lines.
+`test_ipthreat_range_rows_are_not_ingested_and_not_called_malformed` uses rows
+taken verbatim from that file.
+
+**Burn-in.** `src/` changes; part of v1.1.0-rc.6. No change to published output.

@@ -894,3 +894,34 @@ def test_isc_threatintel_without_labels_keeps_nothing() -> None:
     content = Path("tests/fixtures/sources/isc_threatintel.txt").read_bytes()
     config = get_mock_config(name="i", parser="isc_threatintel", vote=False)
     assert list(isc_threatintel(content, config, datetime(2026, 10, 8, tzinfo=UTC))) == []
+
+
+def test_ipthreat_range_rows_are_not_ingested_and_not_called_malformed() -> None:
+    """ADR-078. Rows taken verbatim from threat-0.txt on 2026-12-20.
+
+    IPThreat publishes some entries as CIDRs and hyphenated ranges. They stay out
+    of scoring, but they are well formed, so they are logged as range rows rather
+    than inflating the malformed count that signals a changed format.
+    """
+    from structlog.testing import capture_logs
+
+    from xfeeds.collectors.parsers import ipthreat
+
+    content = (
+        b"45.227.254.153-45.227.254.154 # 100 2026-12-20T07:00:05Z PA\n"
+        b"146.70.173.64/31 # 100 2026-12-18T08:50:22Z RO\n"
+        b"45.227.253.209-45.227.253.211 # 100 2026-12-20T06:37:03Z PA\n"
+        b"45.33.32.5 # 100 2026-12-20T06:37:03Z BD\n"
+        b"not-an-address # 100 2026-12-20T06:37:03Z XX\n"
+        b"45.227.253.211-45.227.253.209 # 100 2026-12-20T06:37:03Z PA\n"
+    )
+    config = get_mock_config(name="ipthreat", parser="ipthreat", min_score=15)
+    with capture_logs() as logs:
+        records = list(ipthreat(content, config, datetime(2026, 12, 20, tzinfo=UTC)))
+
+    assert [str(r.ip_or_cidr) for r in records] == ["45.33.32.5"]
+    ranges = next(e for e in logs if e["event"] == "ipthreat_range_rows_not_ingested")
+    assert ranges["rows"] == 3
+    skipped = next(e for e in logs if e["event"] == "parser_skipped_lines")
+    # The garbage line and the reversed range are still malformed.
+    assert skipped["malformed_lines"] == 2
