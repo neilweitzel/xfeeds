@@ -1,40 +1,40 @@
-xfeeds run 2026-12-20T01:54:31.439532+00:00
-  sources:   25/29 ok (1 dormant)
-  published: 12420 (high 9192, medium 3228)
-  withheld:  45825 single-source
-  deltas:    +191 / -494
+xfeeds run 2026-12-20T08:04:15.206443+00:00
+  sources:   26/28 ok (1 dormant)
+  published: 12410 (high 9246, medium 3164)
+  withheld:  40488 single-source
+  deltas:    +185 / -195
     abuseipdb_blacklist      10000 records
     binary_defense           2597 records
-    blocklist_de             27252 records
-    blocklist_de_strongips   270 records
-    bruteforceblocker        1848 records
-    carpathian               failed (HTTP 502)
-    cins_army                15000 records
-    dataplane_proto41        49856 records
-    dataplane_smtpgreet      12827 records
-    dataplane_sshclient      25713 records
-    dataplane_sshpwauth      12157 records
-    dataplane_telnetlogin    42557 records
-    dataplane_vncrfb         2969 records
-    dshield_attacks          empty
+    blocklist_de             28042 records
+    blocklist_de_strongips   271 records
+    bruteforceblocker        1845 records
+    carpathian               564 records
+    cins_army                failed (request error: timed out)
+    dataplane_proto41        49923 records
+    dataplane_smtpgreet      12860 records
+    dataplane_sshclient      25563 records
+    dataplane_sshpwauth      12092 records
+    dataplane_telnetlogin    42554 records
+    dataplane_vncrfb         2962 records
+    dshield_attacks          9998 records
     dshield_block            20 records
     et_compromised           1821 records
     feodo_tracker            expired
-    greensnow                2846 records
-    ipsum_levels             37630 records
-    ipthreat                 3058 records
+    greensnow                2518 records
+    ipsum_levels             33204 records
+    ipthreat                 3034 records
     isc_research_scanners    812 records
     jacobrakai_honeypot      failed (HTTP 530)
-    reportedip               10614 records
-    sblam                    failed (request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032))
+    reportedip               10886 records
     spamhaus_drop_v4         1763 records
     spamhaus_drop_v6         91 records
     stopforumspam_listed     51166 records
-    threatfox                7477 records
-    tor_exits                1350 records
+    threatfox                7250 records
+    tor_exits                1351 records
     turris_greylist          12723 records
-  ! sblam: request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)
+  ! cins_army: request error: timed out
   ! jacobrakai_honeypot: HTTP 530
-  ! dshield_attacks: returned zero usable records
-  ! carpathian: HTTP 502
-  ! 2535 records capped high -> medium as benign scanners
+  ! 2509 records capped high -> medium as benign scanners
+  ~ reliability: carpathian: reliability_review [watching] 7-day availability 72% (13/18) is below 90%
+  ~ reliability: dshield_attacks: reliability_review [watching] 7-day availability 78% (14/18) is below 90%
+  ~ reliability: jacobrakai_honeypot: incident [watching] 6 consecutive unusable answers (failed) from 2026-12-18T17:42:19.766424+00:00 to 2026-12-20T08:04:15.206443+00:00 (1.6 days, 3 UTC dates)
