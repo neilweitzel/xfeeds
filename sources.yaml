@@ -804,8 +804,17 @@ sources:
     redistribute: false
     redistribute_noncommercial: false
     noncommercial_compatible: false
+    enabled: false
     notes: >
-      ADMITTED in v1.1.0 (ADR-065) as a scoring-only class. Sblam is a web-form
+      RETIRED 2026-12-20 (ADR-077) after a confirmed upstream outage under
+      ADR-076: last usable answer 2026-11-19 03:23 UTC, then 71 failed attempts
+      on 32 UTC dates over 30.5 days. The IPv4 server presents a certificate for
+      crates.rs, expired 2018-08-01 and chained to the retired DST Root X3, so
+      every verified TLS client fails; there is no IPv6 route from GitHub
+      runners. No alternative endpoint is documented. TLS verification is not
+      relaxed for any source. Re-probe once at each quarterly review; if it
+      answers with a valid certificate, reactivation goes through admission.
+      Originally ADMITTED in v1.1.0 (ADR-065) as a scoring-only class. Sblam is a web-form
       spam classifier; the list is the IPs it received the most spam from during
       the last month, rebuilt daily (sblam.com/czarnalista.html). Its own
       collection, not a mirror: measured 2026-10-08, 1,239 hosts, 72.5% also in

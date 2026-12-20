@@ -488,6 +488,7 @@ def ipthreat(
     malformed_count = 0
     non_global_count = 0
     below_score = 0
+    ranges = 0
 
     for raw in content.decode("utf-8", errors="replace").splitlines():
         line = raw.strip()
@@ -498,7 +499,13 @@ def ipthreat(
         try:
             ip_obj = ipaddress.ip_address(address.strip())
         except ValueError:
-            malformed_count += 1
+            if _is_range_notation(address.strip()):
+                # Deliberately not ingested (ADR-078): well-formed CIDR and
+                # hyphenated ranges, counted apart so they are not reported as
+                # damage.
+                ranges += 1
+            else:
+                malformed_count += 1
             continue
         if not _is_global(ip_obj):
             non_global_count += 1
@@ -535,7 +542,24 @@ def ipthreat(
 
     if below_score:
         logger.info("ipthreat_below_min_score", source=config.name, dropped=below_score)
+    if ranges:
+        logger.info("ipthreat_range_rows_not_ingested", source=config.name, rows=ranges)
     _log_skips(config.name, malformed_count, non_global_count)
+
+
+def _is_range_notation(text: str) -> bool:
+    """True for a valid ``a.b.c.d/n`` network or ``first-last`` address range."""
+    try:
+        if "/" in text:
+            ipaddress.ip_network(text, strict=False)
+            return True
+        first, sep, last = text.partition("-")
+        if not sep:
+            return False
+        low, high = ipaddress.ip_address(first.strip()), ipaddress.ip_address(last.strip())
+    except ValueError:
+        return False
+    return low.version == high.version and int(low) <= int(high)
 
 
 def abuseipdb(

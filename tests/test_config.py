@@ -16,8 +16,10 @@ def test_load_real_sources_yaml() -> None:
     # Voting classes active on a fresh clone. Several vote while being
     # redistribute:false, so they can upgrade a band and never admit a record -
     # see test_pipeline. abuseipdb joined when its key landed; dshield and
-    # dataplane joined in ADR-048 after the licence re-read.
-    assert len(active_classes) == 17
+    # dataplane joined in ADR-048 after the licence re-read. sblam left when it
+    # was retired for a confirmed upstream outage (ADR-077).
+    assert len(active_classes) == 16
+    assert "sblam" not in active_classes
     for expected in ("abuseipdb", "dshield", "dataplane"):
         assert expected in active_classes
 
@@ -227,7 +229,7 @@ def test_xfeeds_validate_from_other_dir(tmp_path: Path, monkeypatch: pytest.Monk
     result = runner.invoke(app, ["validate"])
     assert result.exit_code == 0
     assert "Successfully loaded" in result.stdout
-    assert "Active voting classes: 17" in result.stdout
+    assert "Active voting classes: 16" in result.stdout
 
 
 def test_multi_report_sources_are_class_pinned_to_one_vote() -> None:
@@ -384,3 +386,17 @@ def test_a_benign_cap_source_may_not_vote_or_be_redistributed() -> None:
         reg(vote=False, redistribute=True)
     with pytest.raises(ValidationError):
         reg(vote=False, redistribute=False, redistribute_noncommercial=True)
+
+
+def test_sblam_is_retired_with_its_evidence_on_record() -> None:
+    """ADR-076 retirement leaves the entry in place, disabled, with the reasons.
+
+    Kept so a later discovery sweep does not re-add it unknowingly, and so the
+    quarterly review knows to re-probe it.
+    """
+    registry = load_registry(Path("sources.yaml"))
+    sblam = next(s for s in registry.sources if s.name == "sblam")
+    assert sblam.enabled is False
+    assert sblam.notes is not None
+    for fact in ("RETIRED 2026-12-20", "ADR-077", "ADR-076", "crates.rs", "Re-probe"):
+        assert fact in sblam.notes

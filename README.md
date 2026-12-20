@@ -73,7 +73,7 @@ Configured entirely in [`sources.yaml`](sources.yaml). Adding a source means add
 
 For what each upstream documents about its own sensors and scoring — and why we derive our own score from independent presence rather than composing theirs — see [`docs/source-methodology-2026-08.md`](docs/source-methodology-2026-08.md).
 
-**Seventeen active voting classes** (9 admitting, 8 voting-only as of 2026-11-23), each a distinct sensor network, reporter community, or research team. AbuseIPDB and ThreatFox are keyed sources: both are enabled in `sources.yaml`, and both skip cleanly when their key is absent from the environment, so a fresh clone with no secrets still produces a correct feed and simply gains accuracy once the keys are set. `ABUSEIPDB_API_KEY` was added to repo secrets on 2026-08-14; AbuseIPDB remains `redistribute: false` per ADR-012, so it raises confidence without contributing rows to any published file.
+**Sixteen active voting classes** (9 admitting, 7 voting-only as of 2026-12-20), each a distinct sensor network, reporter community, or research team. AbuseIPDB and ThreatFox are keyed sources: both are enabled in `sources.yaml`, and both skip cleanly when their key is absent from the environment, so a fresh clone with no secrets still produces a correct feed and simply gains accuracy once the keys are set. `ABUSEIPDB_API_KEY` was added to repo secrets on 2026-08-14; AbuseIPDB remains `redistribute: false` per ADR-012, so it raises confidence without contributing rows to any published file.
 
 | Source | Class | Weight | Volume (2026-11-23) | Notes |
 |---|---|---|---|---|
@@ -94,7 +94,6 @@ For what each upstream documents about its own sensors and scoring — and why w
 | [jacobrakai](https://jacobrakai.org/feed/blocklist.txt) | `jacobrakai` | 0.6 | 414 | CC0 1.0 first-party honeypots; clean-tier eligible (ADR-066) |
 | [DShield](https://isc.sans.edu/api/) (`block` + `attacks`) | `dshield` | 0.5 | 20 × /24 + 9,999 | `block` in non-commercial tier (CC BY-NC-SA); `attacks` voting-only in all tiers (ADR-068) |
 | [StopForumSpam](https://www.stopforumspam.com/) | `stopforumspam` | 0.5 | 55,414 | Scoring only, not redistributed (ADR-050) |
-| [Sblam](https://sblam.com/blacklist.txt) | `sblam` | 0.5 | ~1,171 | Scoring only, not redistributed (ADR-065) |
 
 **Not voting, and why** — the important half of the design:
 
@@ -105,6 +104,7 @@ For what each upstream documents about its own sensors and scoring — and why w
 | Tor exits | Tag only | Blocking Tor is the consumer's policy choice, not a threat assertion. |
 | FireHOL level1 | Disabled | Its header declares it composed of sources we already ingest — and it spans 611M addresses including `224.0.0.0/3`. |
 | SSLBL (IP list) | Disabled | Not empty — **retired**. The file says "deprecated on 2025-01-03". |
+| Sblam | Disabled | **Retired 2026-12-20** after 30 days of failed answers: its server presents an expired certificate for another site. Re-probed at each quarterly review (ADR-077). |
 | [sefinek](https://github.com/sefinek/Malicious-IP-Addresses) | Disabled | MIT and the most independent list we have measured, but measured across 140 upstream commits it removes **nothing** — zero retractions in 32 days. See ADR-057. |
 | [duggytuxy Data-Shield](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist) | Disabled | Claims own probes; contains **90.7% of everything we publish**. A re-aggregator by measurement. |
 
@@ -154,7 +154,7 @@ Expired sources are still fetched. The fetch stops being a scoring input and bec
 
 ### Voting is not admitting
 
-Those are two different rights, and the difference is larger than it looks. As of 2026-11-23 there are **17 voting classes and 9 admitting ones**. The other eight — `abusech`, `abuseipdb`, `dataplane`, `dshield`, `greensnow`, `sblam`, `stopforumspam`, `turris` — can strengthen a record that two live classes already admitted, and can never be one of those two, because their licence forbids redistribution or the upstream behind them has stopped publishing.
+Those are two different rights, and the difference is larger than it looks. As of 2026-12-20 there are **16 voting classes and 9 admitting ones**. The other seven — `abusech`, `abuseipdb`, `dataplane`, `dshield`, `greensnow`, `stopforumspam`, `turris` — can strengthen a record that two live classes already admitted, and can never be one of those two, because their licence forbids redistribution or the upstream behind them has stopped publishing.
 
 `manifest.json` reports both, plus `voting_only_classes` and a per-category `category_coverage` block. Three categories currently have **no** admitting class at all (`telnet-attack` gained its first admitting class with `jacobrakai` in ADR-066):
 
@@ -510,10 +510,12 @@ benign cap) and reports what every class contributes. `v1.1.0-rc.2` (2026-10-09)
 applies the scanner caps to every published tier (ADR-071). `v1.1.0-rc.3`
 (2026-10-30) hardens heartbeat retries and diagnoses (ADR-072). `v1.1.0-rc.4`
 (2026-11-20) retries the Pages fallback deploy after an artifact-lookup miss
-(ADR-073). The current candidate, `v1.1.0-rc.5` (2026-11-21), adds the same retry
-to the refresh's own deploy job (ADR-074). Per the lifecycle policy, this workflow
-change restarts the candidate window at the first scheduled refresh on rc.5, not
-at a manual publish.
+(ADR-073). `v1.1.0-rc.5` (2026-11-21) adds the same retry to the refresh's own
+deploy job (ADR-074). The current candidate, `v1.1.0-rc.6` (2026-12-20), fixes
+the SANS ISC request and the URL-scoped cache (ADR-075), adds operational source
+reliability and retirement escalation (ADR-076), and retires Sblam (ADR-077). Per
+the lifecycle policy, these changes restart the candidate window at the first
+scheduled refresh on rc.6, not at a manual publish.
 `v1.0.1` remains the stable release until v1.1.0 is promoted.
 
 The promotion steps are enumerated in

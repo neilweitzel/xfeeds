@@ -10,6 +10,14 @@ six hours by design. A consumer pinning a tag still fetches the same live URLs.
 
 ## [Unreleased]
 
+## [1.1.0-rc.6] - 2026-12-20
+
+Source reliability. Fixes the one failing source that was ours, gives source
+outages memory, and retires the one provider that met the retirement criteria.
+No scoring rule, tier membership, or feed-path change. The source, code, and
+workflow changes restart the candidate window at the first scheduled feed
+refresh on rc.6; stable v1.0.1 is unchanged.
+
 ### Added
 
 - Operational source reliability (ADR-076). Each `feeds/history.json` entry now
@@ -17,8 +25,8 @@ six hours by design. A consumer pinning a tag still fetches the same live URLs.
   `feeds/source-reliability.json` with a stage per enabled, unexpired source,
   from `healthy` to `retirement_overdue`. Only runs that contacted the upstream
   count, and a streak is measured between contacts, so time without contact
-  never advances a stage. The run report gains `~ reliability:` lines once a pattern exists, and
-  the manifest reports `skipped_by_interval` per source.
+  never advances a stage. The run report gains `~ reliability:` lines once a
+  pattern exists, and the manifest reports `skipped_by_interval` per source.
 - A `reliability` job in `heartbeat.yml` keeps one `automated` issue per
   escalated source, reopened rather than duplicated, updated silently, commented
   only on stage changes, and closed only once the source is healthy or leaves
@@ -40,6 +48,17 @@ six hours by design. A consumer pinning a tag still fetches the same live URLs.
   answers, the `min_interval_seconds` shortcut and stale fallback no longer use a
   body or `ETag` cached for a different URL. A 304 with no body for the URL now
   clears the validators, so it cannot repeat indefinitely (ADR-075).
+- `ipthreat` CIDR and hyphenated range rows (3,160 on 2026-12-20) are logged as
+  `ipthreat_range_rows_not_ingested` instead of as malformed lines. They are
+  still not ingested, and published output does not change (ADR-078).
+
+### Removed
+
+- `sblam` is retired (`enabled: false`) after 30.5 days and 71 failed attempts
+  on 32 UTC dates. Its server presents an expired certificate for another site,
+  and TLS verification is not relaxed. It had contributed nothing since
+  2026-11-19, so published output does not change. Voting classes go from 17 to
+  16 (ADR-077).
 
 ## [1.1.0-rc.5] - 2026-11-21
 
@@ -756,7 +775,8 @@ to `1.0.0` unchanged.
   by manual review get a regression test.
 - No unit test touches the network.
 
-[Unreleased]: https://github.com/neilweitzel/xfeeds/compare/v1.1.0-rc.5...HEAD
+[Unreleased]: https://github.com/neilweitzel/xfeeds/compare/v1.1.0-rc.6...HEAD
+[1.1.0-rc.6]: https://github.com/neilweitzel/xfeeds/releases/tag/v1.1.0-rc.6
 [1.1.0-rc.5]: https://github.com/neilweitzel/xfeeds/releases/tag/v1.1.0-rc.5
 [1.1.0-rc.4]: https://github.com/neilweitzel/xfeeds/releases/tag/v1.1.0-rc.4
 [1.1.0-rc.3]: https://github.com/neilweitzel/xfeeds/releases/tag/v1.1.0-rc.3
