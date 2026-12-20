@@ -246,7 +246,8 @@ distinguishable from one that blipped once, and somebody is asked to decide.
 Only completed refreshes that **contacted** the upstream. `ok` and `stale` are
 usable; `failed` and `empty` are unusable. Not observations: runs where the
 source was not configured, `skipped` (no API key), `held` (the
-`min_interval_seconds` cache answered), and `expired` (governed by ADR-059). A
+`min_interval_seconds` cache answered), `expired` (governed by ADR-059), and
+`unknown` (our own manifest entry was unreadable, a defect on our side). A
 missed or stood-down schedule writes no history entry, and stages are measured
 between contacts (below), so a scheduler outage can never count against a
 provider.

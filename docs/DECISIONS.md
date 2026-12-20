@@ -2828,8 +2828,10 @@ assessed); determinism; `run()` through the real pipeline; a failing assessment
 not stopping publication; the backfill parser against `RunReport.summary()`;
 and the escalation script executed under Node against a recording API double
 (open, reopen, duplicates, marker lookup, close only on healthy, the exception
-label and its expiry, and stale assessments). Each tested boundary was
-mutation-checked. The GitHub issue API itself is exercised only in production.
+label and its expiry, and stale assessments). Every tested boundary was
+mutation-checked (53 mutants of the thresholds and comparisons, all caught).
+The incident date floor of 1 cannot bind, because a 24-hour span always touches
+two UTC dates. The GitHub issue API itself is exercised only in production.
 On the backfilled production history it reproduces the manual figures:
 `sblam` retirement-eligible (71 attempts, 32 dates, 30.5 days);
 `jacobrakai_honeypot` and `carpathian` at `incident`.

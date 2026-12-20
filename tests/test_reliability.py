@@ -65,6 +65,19 @@ def test_outcome_mapping_excludes_runs_that_never_asked_the_upstream() -> None:
     assert outcome({"status": "empty"}) == "empty"
 
 
+def test_our_own_unreadable_entry_never_counts_against_an_upstream() -> None:
+    assert outcome({"records": 0}) == "unknown"
+    assert outcomes_for_history({"a": "garbage", "b": {"status": "failed"}}) == {  # type: ignore[dict-item]
+        "a": "unknown",
+        "b": "failed",
+    }
+    history = [
+        {"generated_at": "2026-12-19T00:00:00+00:00", "source_status": {"a": "unknown"}},
+        {"generated_at": "2026-12-20T00:00:00+00:00", "source_status": {"a": "ok"}},
+    ]
+    assert [o.status for o in observations_by_source(history)["a"]] == ["ok"]
+
+
 def test_history_entries_record_each_sources_outcome(tmp_path: Path) -> None:
     manifest = {
         "generated_at": "2026-12-20T01:54:31+00:00",
@@ -187,6 +200,67 @@ def test_many_attempts_on_few_dates_are_not_a_month_of_evidence() -> None:
     result = assess("s", observations, NOW)
     assert result.unusable_dates == 3
     assert result.stage == "persistent"
+
+
+def _floor_streak(span: timedelta, attempts: int, dates: int) -> list[Observation]:
+    """Unusable attempts: ``span`` from first to last, on exactly ``dates`` UTC dates."""
+    t0 = datetime(2026, 9, 1, 1, 0, tzinfo=UTC)
+    last = t0 + span
+    gap = (last.date() - t0.date()).days
+    assert 2 <= dates <= gap + 1 and attempts >= dates
+    times = [t0, last] + [t0 + timedelta(days=k) for k in range(1, dates - 1)]
+    times += [t0 + timedelta(minutes=k) for k in range(1, attempts - dates + 1)]
+    failures = [Observation(at, False, "failed") for at in sorted(times)]
+    assert len({o.at.date() for o in failures}) == dates and len(failures) == attempts
+    return [Observation(t0 - timedelta(days=1), True, "ok"), *failures]
+
+
+# The documented policy (source-lifecycle.md), written out rather than imported,
+# so that a change to the code's table cannot pass its own test.
+DOCUMENTED_FLOORS = (
+    ("incident", timedelta(hours=24), 2, 1),
+    ("persistent", timedelta(hours=72), 3, 2),
+    ("upstream_review", timedelta(days=7), 8, 4),
+    ("retirement_watch", timedelta(days=14), 15, 8),
+    ("retirement_eligible", timedelta(days=30), 30, 15),
+    ("retirement_overdue", timedelta(days=60), 60, 30),
+)
+
+
+@pytest.mark.parametrize("index", range(len(DOCUMENTED_FLOORS)))
+def test_every_streak_floor_is_exact(index: int) -> None:
+    """Each stage at its span, attempt, and date floors, and one short of each."""
+    name, span, attempts, dates = DOCUMENTED_FLOORS[index]
+    previous = DOCUMENTED_FLOORS[index - 1][0] if index else "recurring"
+    dates = max(dates, 2)  # any span of 24 hours or more touches two UTC dates
+
+    def stage(s: timedelta, a: int, d: int) -> str:
+        observations = _floor_streak(s, a, d)
+        return assess("s", observations, observations[-1].at).stage
+
+    assert stage(span, attempts, dates) == name
+    assert stage(span - timedelta(seconds=1), attempts, dates) == previous
+    if attempts - 1 >= dates:
+        assert stage(span, attempts - 1, dates) == previous
+    if dates - 1 >= 2:
+        assert stage(span, attempts, dates - 1) == previous
+
+
+def test_a_twenty_four_hour_streak_always_spans_two_dates() -> None:
+    """Why the incident date floor of 1 cannot bind: there is no one-date case to test."""
+    start = datetime(2026, 9, 1, 0, 0, tzinfo=UTC)
+    assert (start + timedelta(hours=24)).date() != start.date()
+
+
+def test_lapsed_contact_is_reported_after_exactly_two_days() -> None:
+    observations = [Observation(NOW, True, "ok"), Observation(NOW + timedelta(hours=1), False, "x")]
+    last = observations[-1].at
+
+    def reasons(after: timedelta) -> list[str]:
+        return assess("s", observations, last + after).reasons
+
+    assert not any("not contacted since" in r for r in reasons(timedelta(days=2)))
+    assert any("not contacted since" in r for r in reasons(timedelta(days=2, seconds=1)))
 
 
 def _spread(dates: int, per_date: int, span_days: int = 30) -> list[Observation]:
@@ -873,6 +947,30 @@ def test_an_exception_expires_after_thirty_days(tmp_path: Path) -> None:
     assert (
         escalate(tmp_path, {"x": _item("retirement_eligible", escalated=False)}, [excepted]) == []
     )
+
+
+def test_exception_and_staleness_limits_are_exact(tmp_path: Path) -> None:
+    excepted = _issue(
+        5, "x", "retirement_eligible", state="closed", labels=("automated", "reliability-exception")
+    )
+    excepted["closed_at"] = "2026-11-20T03:00:00Z"  # exactly 30 days before NOW
+    assert escalate(tmp_path, {"x": _item("retirement_eligible")}, [excepted]) == []
+    del excepted["closed_at"]  # no record of when it was granted: treat as expired
+    calls = escalate(tmp_path, {"x": _item("retirement_eligible")}, [excepted])
+    assert [c["name"] for c in calls] == ["unlabel", "update", "comment"]
+
+    exactly = escalate(tmp_path, {"x": _item("upstream_review")}, [], "2026-12-18T03:00:00+00:00")
+    assert [c["name"] for c in exactly] == ["create"]
+    over = escalate(tmp_path, {"x": _item("upstream_review")}, [], "2026-12-18T02:59:59+00:00")
+    assert [c["name"] for c in over] == ["warning"]
+
+
+def test_an_issue_without_a_marker_is_found_by_its_title(tmp_path: Path) -> None:
+    legacy = {**_issue(5, "x", "upstream_review"), "body": "hand-edited, marker removed"}
+    calls = escalate(tmp_path, {"x": _item("upstream_review")}, [legacy])
+    assert [c["name"] for c in calls] == ["update", "comment"]
+    assert all(c["issue_number"] == 5 for c in calls)
+    assert "unknown -> **upstream_review**" in calls[1]["body"]
 
 
 def test_an_old_assessment_is_not_acted_on(tmp_path: Path) -> None:

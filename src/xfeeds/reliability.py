@@ -44,6 +44,9 @@ UNUSABLE = frozenset({"failed", "empty"})
 """Outcomes where the upstream was asked and nothing usable came back."""
 HELD = "held"
 """The min-interval shortcut answered from the cache. Not an observation."""
+UNKNOWN = "unknown"
+"""Our own manifest entry was unreadable. Not an observation: a defect on our side
+must not count against an upstream."""
 
 # Continuous-outage stages. Each is reached only when the streak has lasted that
 # long *between contacts* (first to latest unusable answer, never "now"), and
@@ -124,7 +127,9 @@ def outcome(entry: Mapping[str, Any]) -> str:
     The interval shortcut becomes ``held`` whatever the status says, because a
     run that did not ask the upstream cannot say whether it would have answered.
     """
-    status = str(entry.get("status", "failed"))
+    if "status" not in entry:
+        return UNKNOWN
+    status = str(entry["status"])
     if status in {"expired", "skipped"}:
         return status
     if entry.get("skipped_by_interval"):
@@ -135,7 +140,7 @@ def outcome(entry: Mapping[str, Any]) -> str:
 def outcomes_for_history(source_status: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
     """The per-source map appended to each ``feeds/history.json`` entry."""
     return {
-        name: outcome(entry) if isinstance(entry, Mapping) else "failed"
+        name: outcome(entry) if isinstance(entry, Mapping) else UNKNOWN
         for name, entry in sorted(source_status.items())
     }
 
