@@ -111,8 +111,9 @@ after every onset.
 
 - `threatfox`: 4 `incomplete chunked read` failures, 2026-11-22 to 11-25, and
   one HTTP 502 on 2026-09-26, each recovered. Transient.
-- `greensnow`: 10 HTTP 503s, scattered from 2026-09-21 to 11-16, each recovered
-  by the next run. Transient.
+- `greensnow`: 10 HTTP 503s from 2026-09-21 to 11-16: six single-run failures
+  and one four-run streak (2026-11-15 09:20 to 11-16 09:37, about 24 hours),
+  then recovered. Transient.
 - `ipthreat`: 3,160 rows logged as malformed on 2026-12-20 are well-formed CIDRs
   and ranges. They are still excluded, now counted as such (ADR-078).
 
