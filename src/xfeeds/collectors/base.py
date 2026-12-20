@@ -16,6 +16,7 @@ persisted alongside the validators rather than only the headers.
 import gzip
 import hashlib
 import json
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -106,30 +107,61 @@ def _read_cache(config: SourceConfig) -> tuple[dict[str, Any], bytes | None]:
 
 
 def _write_cache(config: SourceConfig, meta: dict[str, Any], body: bytes | None) -> None:
-    """Persist cache metadata and, when supplied, the response body."""
+    """Persist the response body, then the metadata that describes it.
+
+    The body goes first, through a temporary file and an atomic rename, because
+    the metadata's ``url`` is a claim about the body file (ADR-075). If the body
+    cannot be written, the old body is discarded so the claim cannot point at
+    another URL's data; if even that fails, the metadata is removed and the next
+    run starts cold.
+    """
     meta_path, body_path = _cache_paths(config)
     try:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        meta_path.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
-        if body is not None:
-            body_path.write_bytes(body)
     except OSError as e:
-        # A cache write failure must not fail the run - we simply lose the
-        # optimisation on the next pass.
+        logger.warning("cache_write_failed", source=config.name, error=str(e))
+        return
+    if body is not None:
+        tmp_path = body_path.with_name(body_path.name + ".tmp")
+        try:
+            tmp_path.write_bytes(body)
+            os.replace(tmp_path, body_path)
+        except OSError as e:
+            # A cache write failure must not fail the run - we simply lose the
+            # optimisation on the next pass.
+            logger.warning("cache_write_failed", source=config.name, error=str(e))
+            if not _forget_body(config):
+                _forget_meta(config)
+                return
+    try:
+        meta_path.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
+    except OSError as e:
         logger.warning("cache_write_failed", source=config.name, error=str(e))
 
 
-def _forget_body(config: SourceConfig) -> None:
+def _forget_body(config: SourceConfig) -> bool:
     """Delete a cached body that no longer belongs to the URL being cached.
 
     Without this, metadata re-pointed at a new URL would sit beside the old URL's
     body, and the next interval-suppressed run would serve it as this URL's.
+    Returns False if a body may still be on disk.
     """
     _, body_path = _cache_paths(config)
     try:
         body_path.unlink(missing_ok=True)
     except OSError as e:
         logger.warning("cache_body_discard_failed", source=config.name, error=str(e))
+        return False
+    return True
+
+
+def _forget_meta(config: SourceConfig) -> None:
+    """Last resort when a stale body cannot be removed: drop the claim about it."""
+    meta_path, _ = _cache_paths(config)
+    try:
+        meta_path.unlink(missing_ok=True)
+    except OSError as e:
+        logger.warning("cache_meta_discard_failed", source=config.name, error=str(e))
 
 
 def fetch_source(config: SourceConfig, defaults: DefaultsConfig) -> CollectorResult:
@@ -225,6 +257,8 @@ def fetch_source(config: SourceConfig, defaults: DefaultsConfig) -> CollectorRes
             response = _do_fetch(client)
 
             if response.status_code == 304:
+                # ``not same_resource`` also covers a legacy entry (no url) that
+                # gets a 304 we never asked for: its validators were not sent.
                 if cached_body is None or not same_resource:
                     # Nothing cached for THIS url, so there is no body the 304 can
                     # refer to, and serving another URL's body would be silent
@@ -232,8 +266,10 @@ def fetch_source(config: SourceConfig, defaults: DefaultsConfig) -> CollectorRes
                     # request still counted against the upstream's quota, but the
                     # validators are dropped so the next permitted fetch is
                     # unconditional and returns a body instead of another 304.
-                    _forget_body(config)
-                    _write_cache(config, {"last_fetch_time": now, "url": config.url}, None)
+                    if _forget_body(config):
+                        _write_cache(config, {"last_fetch_time": now, "url": config.url}, None)
+                    else:
+                        _forget_meta(config)
                     return CollectorResult(
                         success=False,
                         error="upstream returned 304 but no cached body is available",

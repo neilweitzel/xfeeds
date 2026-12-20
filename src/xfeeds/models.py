@@ -1,7 +1,7 @@
 import ipaddress
 import os
 import string
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from enum import Enum
 from typing import Any
 
@@ -237,7 +237,8 @@ class SourceConfig(BaseModel):
                 raise ValueError(f"Source {self.name} URL needs a level but none was given")
             values["level"] = str(level)
         if "previous_utc_day" in fields:
-            values["previous_utc_day"] = (observed_on.date() - timedelta(days=1)).isoformat()
+            day = observed_on.astimezone(UTC).date() if observed_on.tzinfo else observed_on.date()
+            values["previous_utc_day"] = (day - timedelta(days=1)).isoformat()
         return self.url.format_map(values)
 
     def resolved_auth_secret(self) -> str | None:
@@ -306,6 +307,17 @@ class Registry(BaseModel):
                 raise ValueError(
                     f"Source {source.name} URL has unknown placeholder(s): {sorted(unknown)}"
                 )
+            if "{{" in source.url or "}}" in source.url:
+                raise ValueError(
+                    f"Source {source.name} URL has a literal brace; placeholders are "
+                    "validated and filled as {name} only"
+                )
+            if source.levels and source.min_interval_seconds:
+                # The cache holds one entry per source, so each level would replace
+                # the other's and min_interval_seconds could never hold (ADR-075).
+                raise ValueError(
+                    f"Source {source.name} cannot combine levels with min_interval_seconds"
+                )
             if ("level" in fields) != bool(source.levels):
                 raise ValueError(
                     f"Source {source.name} must use {{level}} in its URL if and only if it "
@@ -316,6 +328,14 @@ class Registry(BaseModel):
                 raise ValueError(f"Source {source.name} is a voting source but has weight 0.0")
 
         for allowlist_source in self.allowlist_sources:
+            if allowlist_source.url and (
+                url_placeholders(allowlist_source.url)
+                or "{{" in allowlist_source.url
+                or "}}" in allowlist_source.url
+            ):
+                raise ValueError(
+                    f"Allowlist source {allowlist_source.name} URL may not use placeholders"
+                )
             if allowlist_source.parser not in VALID_PARSERS:
                 raise ValueError(
                     f"Unknown parser '{allowlist_source.parser}' for allowlist source {allowlist_source.name}"

@@ -318,3 +318,123 @@ def test_an_empty_day_is_still_reported_empty_not_ok(httpx_mock: HTTPXMock, cach
     assert records == []
     assert status["dshield_attacks"]["status"] == "empty"
     assert "dshield_attacks: returned zero usable records" in warnings
+
+
+# --------------------------------------------------------------------------
+# Review hardening: the body/metadata claim, and configurations the cache
+# cannot honour.
+# --------------------------------------------------------------------------
+
+
+def test_aware_non_utc_run_time_is_converted_to_utc_first() -> None:
+    """01:00 at UTC+5 is 20:00 UTC the previous day, so the completed day is two back."""
+    from datetime import timedelta, timezone
+
+    observed = datetime(2026, 12, 20, 1, 0, tzinfo=timezone(timedelta(hours=5)))
+    assert _source().resolve_url(None, observed).endswith("/2026-12-18?json")
+
+
+def test_registry_rejects_levels_combined_with_min_interval() -> None:
+    with pytest.raises(ValidationError, match="cannot combine levels"):
+        _registry(
+            _source("https://example.com/{level}.txt", levels=[3, 4], min_interval_seconds=3600)
+        )
+
+
+def test_registry_rejects_literal_braces() -> None:
+    with pytest.raises(ValidationError, match="literal brace"):
+        _registry(_source("https://example.com/{{x}}.txt"))
+
+
+def test_registry_rejects_placeholders_in_allowlist_urls() -> None:
+    """Allowlist URLs are fetched as written, so a placeholder would be sent literally."""
+    from xfeeds.models import AllowlistSourceConfig
+
+    with pytest.raises(ValidationError, match="may not use placeholders"):
+        Registry(
+            version=1,
+            defaults=DEFAULTS,
+            sources=[],
+            allowlist_sources=[
+                AllowlistSourceConfig(
+                    name="allow", parser="plain_text", url="https://example.com/{previous_utc_day}"
+                )
+            ],
+        )
+
+
+def test_failed_body_write_cannot_leave_metadata_pointing_at_an_old_body(
+    httpx_mock: HTTPXMock, cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Disk full while caching today's body must not let yesterday's be served as today's."""
+    yesterday = _source("https://example.com/2026-12-18.txt", min_interval_seconds=3600)
+    today = _source("https://example.com/2026-12-19.txt", min_interval_seconds=3600)
+    httpx_mock.add_response(url=yesterday.url, content=b"1.2.3.4\n")
+    httpx_mock.add_response(url=today.url, content=b"5.6.7.8\n")
+    fetch_source(yesterday, DEFAULTS)
+
+    def no_space(*_: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("xfeeds.collectors.base.os.replace", no_space)
+    fresh = fetch_source(today, DEFAULTS)
+    assert fresh.content == b"5.6.7.8\n"  # this run still uses what it downloaded
+
+    held = fetch_source(today, DEFAULTS)
+    assert held.content != b"1.2.3.4\n"
+    assert held.success is False and held.skipped_by_interval is True
+
+
+def test_when_the_old_body_cannot_be_removed_the_metadata_goes_instead(
+    httpx_mock: HTTPXMock, cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Neither the new body nor the removal of the old one can be written.
+
+    The metadata must then stop vouching for the body file, so the next run
+    inside the interval fetches instead of serving yesterday's list as today's.
+    """
+    yesterday = _source("https://example.com/2026-12-18.txt", min_interval_seconds=3600)
+    today = _source("https://example.com/2026-12-19.txt", min_interval_seconds=3600)
+    httpx_mock.add_response(url=yesterday.url, content=b"1.2.3.4\n")
+    fetch_source(yesterday, DEFAULTS)
+
+    real_unlink = Path.unlink
+
+    def unlink_except_bodies(self: Path, missing_ok: bool = False) -> None:
+        if self.suffix == ".body":
+            raise OSError(13, "Permission denied")
+        real_unlink(self, missing_ok=missing_ok)
+
+    def no_replace(*_: object) -> None:
+        raise OSError(13, "Permission denied")
+
+    monkeypatch.setattr("xfeeds.collectors.base.os.replace", no_replace)
+    monkeypatch.setattr(Path, "unlink", unlink_except_bodies)
+    httpx_mock.add_response(url=today.url, content=b"5.6.7.8\n")
+    assert fetch_source(today, DEFAULTS).content == b"5.6.7.8\n"
+
+    meta_path, body_path = base._cache_paths(today)
+    assert body_path.read_bytes() == b"1.2.3.4\n"  # the stale body really is stuck
+    assert not meta_path.exists()
+
+    httpx_mock.add_response(url=today.url, content=b"5.6.7.8\n")
+    again = fetch_source(today, DEFAULTS)
+    assert again.content == b"5.6.7.8\n"
+    assert again.skipped_by_interval is False
+
+
+def test_legacy_entry_receiving_an_unrequested_304_fails_instead_of_serving_its_body(
+    httpx_mock: HTTPXMock, cache: Path
+) -> None:
+    source = _source("https://example.com/legacy.txt")
+    meta_path, body_path = base._cache_paths(source)
+    cache.mkdir(parents=True)
+    meta_path.write_text(json.dumps({"last_fetch_time": 0, "etag": '"old"'}), encoding="utf-8")
+    body_path.write_bytes(b"1.2.3.4\n")
+    httpx_mock.add_response(status_code=304)
+
+    result = fetch_source(source, DEFAULTS)
+
+    assert "if-none-match" not in httpx_mock.get_requests()[0].headers
+    assert result.success is False and result.content == b""
+    assert not body_path.exists()

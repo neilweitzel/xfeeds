@@ -2712,13 +2712,28 @@ records the URL it describes:
 - Entries written before this change have no URL. They keep the interval,
   because it protects AbuseIPDB's five calls a day, but send no validators, which
   costs one full download per source.
+- The body is written before the metadata that names its URL, through a
+  temporary file and an atomic rename. If it cannot be written, the old body is
+  removed; if that also fails, the metadata is removed, so no entry can vouch
+  for another URL's body after a disk or permission error.
+- The registry rejects combinations the single-entry cache cannot honour:
+  `levels` with `min_interval_seconds` (each level would replace the other's
+  entry, so the interval could never apply), literal `{{`/`}}`, and any
+  placeholder in an allowlist URL (those are fetched as written).
+
+Cache identity is the URL alone. Method, query parameters, and POST bodies are
+static for every source today; a source that varies them per run would need the
+identity widened first.
 
 **Verification.** `tests/test_dated_urls.py`: placeholder resolution across month
 and leap-year boundaries, registry validation, the committed `dshield_attacks`
 URL, each cache path above, and `collect_all` through the real fetcher for both a
-populated and an empty completed day (an empty day is still reported `empty`).
-Against the previous `base.py`, the five cache-substitution tests fail; against
-the previous `sources.yaml`, the three `dshield_attacks` tests fail.
+populated and an empty completed day (an empty day is still reported `empty`),
+non-UTC run times, the rejected configurations, and failed body writes.
+Against the previous `base.py`, the cache-substitution tests fail; against the
+previous `sources.yaml`, the three `dshield_attacks` tests fail. Not yet
+observed: a dated request in the 00:00 to 05:00 UTC window where the undated one
+came back empty. The runner probe was at 03:19 UTC.
 
 **Burn-in.** `sources.yaml` and `src/` change, so v1.1.0-rc.6 is required and the
 rc.5 window ends. No scoring rule, tier membership, or feed-contract change.
