@@ -1,39 +1,40 @@
-xfeeds run 2026-12-19T20:15:12.301904+00:00
-  sources:   26/29 ok (1 dormant)
-  published: 12723 (high 9533, medium 3190)
-  withheld:  45831 single-source
-  deltas:    +104 / -100
+xfeeds run 2026-12-20T01:54:31.439532+00:00
+  sources:   25/29 ok (1 dormant)
+  published: 12420 (high 9192, medium 3228)
+  withheld:  45825 single-source
+  deltas:    +191 / -494
     abuseipdb_blacklist      10000 records
-    binary_defense           2253 records
-    blocklist_de             25898 records
-    blocklist_de_strongips   269 records
-    bruteforceblocker        1851 records
+    binary_defense           2597 records
+    blocklist_de             27252 records
+    blocklist_de_strongips   270 records
+    bruteforceblocker        1848 records
     carpathian               failed (HTTP 502)
     cins_army                15000 records
-    dataplane_proto41        49799 records
-    dataplane_smtpgreet      12820 records
-    dataplane_sshclient      25741 records
-    dataplane_sshpwauth      12154 records
-    dataplane_telnetlogin    42495 records
-    dataplane_vncrfb         2997 records
-    dshield_attacks          10000 records
+    dataplane_proto41        49856 records
+    dataplane_smtpgreet      12827 records
+    dataplane_sshclient      25713 records
+    dataplane_sshpwauth      12157 records
+    dataplane_telnetlogin    42557 records
+    dataplane_vncrfb         2969 records
+    dshield_attacks          empty
     dshield_block            20 records
     et_compromised           1821 records
     feodo_tracker            expired
-    greensnow                2193 records
+    greensnow                2846 records
     ipsum_levels             37630 records
-    ipthreat                 3089 records
+    ipthreat                 3058 records
     isc_research_scanners    812 records
     jacobrakai_honeypot      failed (HTTP 530)
     reportedip               10614 records
     sblam                    failed (request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032))
     spamhaus_drop_v4         1763 records
     spamhaus_drop_v6         91 records
-    stopforumspam_listed     51717 records
-    threatfox                7383 records
-    tor_exits                1349 records
-    turris_greylist          12445 records
+    stopforumspam_listed     51166 records
+    threatfox                7477 records
+    tor_exits                1350 records
+    turris_greylist          12723 records
   ! sblam: request error: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)
   ! jacobrakai_honeypot: HTTP 530
+  ! dshield_attacks: returned zero usable records
   ! carpathian: HTTP 502
-  ! 2524 records capped high -> medium as benign scanners
+  ! 2535 records capped high -> medium as benign scanners
