@@ -1,6 +1,7 @@
 import ipaddress
 import os
-from datetime import date, datetime
+import string
+from datetime import UTC, date, datetime, timedelta
 from enum import Enum
 from typing import Any
 
@@ -9,6 +10,22 @@ from pydantic import BaseModel, Field, model_validator
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 IPOrNet = IPAddress | IPNetwork
+
+URL_PLACEHOLDERS = frozenset({"level", "previous_utc_day"})
+"""Placeholders a source URL may contain. Anything else is a configuration error.
+
+``level`` is one of the source's ``levels``. ``previous_utc_day`` is the last
+completed UTC day before the run, as ``YYYY-MM-DD`` (ADR-075).
+"""
+
+
+def url_placeholders(url: str) -> set[str]:
+    """Return the ``{name}`` fields in a source URL.
+
+    Parsed with the same formatter that fills them, so validation and
+    substitution cannot disagree about what counts as a placeholder.
+    """
+    return {field for _, field, _, _ in string.Formatter().parse(url) if field is not None}
 
 
 class Band(str, Enum):
@@ -204,6 +221,26 @@ class SourceConfig(BaseModel):
     than no list. Threat feeds must never do this silently.
     """
 
+    def resolve_url(self, level: int | None, observed_on: datetime) -> str:
+        """Fill this source's URL placeholders for one fetch.
+
+        The date comes from the run's ``observed_on``, never the wall clock, so a
+        run requests the same URL however long it takes and tests can pin it.
+        A source with no placeholders gets its URL back unchanged.
+        """
+        fields = url_placeholders(self.url)
+        if not fields:
+            return self.url
+        values: dict[str, str] = {}
+        if "level" in fields:
+            if level is None:
+                raise ValueError(f"Source {self.name} URL needs a level but none was given")
+            values["level"] = str(level)
+        if "previous_utc_day" in fields:
+            day = observed_on.astimezone(UTC).date() if observed_on.tzinfo else observed_on.date()
+            values["previous_utc_day"] = (day - timedelta(days=1)).isoformat()
+        return self.url.format_map(values)
+
     def resolved_auth_secret(self) -> str | None:
         """Return this source's API key from the environment, or None if unset.
 
@@ -264,10 +301,41 @@ class Registry(BaseModel):
                     "redistribute: false and redistribute_noncommercial: false"
                 )
 
+            fields = url_placeholders(source.url)
+            unknown = fields - URL_PLACEHOLDERS
+            if unknown:
+                raise ValueError(
+                    f"Source {source.name} URL has unknown placeholder(s): {sorted(unknown)}"
+                )
+            if "{{" in source.url or "}}" in source.url:
+                raise ValueError(
+                    f"Source {source.name} URL has a literal brace; placeholders are "
+                    "validated and filled as {name} only"
+                )
+            if source.levels and source.min_interval_seconds:
+                # The cache holds one entry per source, so each level would replace
+                # the other's and min_interval_seconds could never hold (ADR-075).
+                raise ValueError(
+                    f"Source {source.name} cannot combine levels with min_interval_seconds"
+                )
+            if ("level" in fields) != bool(source.levels):
+                raise ValueError(
+                    f"Source {source.name} must use {{level}} in its URL if and only if it "
+                    "sets levels"
+                )
+
             if source.vote and source.weight == 0.0:
                 raise ValueError(f"Source {source.name} is a voting source but has weight 0.0")
 
         for allowlist_source in self.allowlist_sources:
+            if allowlist_source.url and (
+                url_placeholders(allowlist_source.url)
+                or "{{" in allowlist_source.url
+                or "}}" in allowlist_source.url
+            ):
+                raise ValueError(
+                    f"Allowlist source {allowlist_source.name} URL may not use placeholders"
+                )
             if allowlist_source.parser not in VALID_PARSERS:
                 raise ValueError(
                     f"Unknown parser '{allowlist_source.parser}' for allowlist source {allowlist_source.name}"
