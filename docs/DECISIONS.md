@@ -2743,3 +2743,83 @@ came back empty. The runner probe was at 03:19 UTC.
 
 **Burn-in.** `sources.yaml` and `src/` change, so v1.1.0-rc.6 is required and the
 rc.5 window ends. No scoring rule, tier membership, or feed-contract change.
+
+## ADR-076: Operational source reliability, and how a dead upstream is retired
+
+**Date:** 2026-12-20. **Status:** Accepted for v1.1.0-rc.6. Extends the
+lifecycle in [`source-lifecycle.md`](source-lifecycle.md#operational-reliability-adr-076);
+changes no scoring, freshness, expiry, or admission rule.
+
+**Finding.** On 2026-12-20 four active sources were failing, and nothing in the
+project could say for how long. A run report records one run and forgets it.
+Reconstructed from the 404 committed run reports:
+
+- `sblam`: last usable answer 2026-11-19 03:23 UTC, then 71 failed attempts on 32
+  UTC dates. A GitHub-hosted runner probe
+  ([run 50574936381](https://github.com/neilweitzel/xfeeds/actions/runs/50574936381))
+  showed the server at 83.169.2.68 presenting a certificate for `crates.rs`,
+  expired 2018-08-01 and chained to the retired DST Root X3. The interleaved
+  `Network is unreachable` errors come from the runner trying the IPv6 address
+  with no IPv6 route. Upstream-owned.
+- `jacobrakai_honeypot`: HTTP 530 with Cloudflare `error code: 1033` (the
+  origin's tunnel is down) since 2026-12-18 17:42 UTC. The site root answers
+  the same way. Upstream-owned; 1.3 days at the time of writing.
+- `carpathian`: HTTP 502 from its own nginx (`x-carpathian-routes:
+  platform-backend`) while `carpathian.ai` answers 200; failing since 2026-12-19
+  01:16 UTC after an earlier recovery. Upstream-owned; 1.0 day.
+- `dshield_attacks`: our defect, fixed by ADR-075.
+
+**Decision.** Keep operational health separate from evidence health and from the
+administrative decision, and give the first one memory:
+
+1. Each `feeds/history.json` entry records one outcome per source
+   (`source_status`). Only runs that contacted the upstream count: `ok` and
+   `stale` are usable, `failed` and `empty` unusable. `skipped`, `expired`, and
+   `held` (the `min_interval_seconds` cache answered, now reported in the
+   manifest as `skipped_by_interval`) are not observations, and a missed
+   schedule writes no entry.
+2. `feeds/source-reliability.json` reduces that history to a stage per enabled,
+   unexpired source on two paths: an unbroken streak of unusable answers (24
+   hours, 72 hours, 7, 14, 30, 60 days), and rolling availability for flapping
+   sources. Retirement eligibility on the streak path also needs at least 30
+   unusable attempts on at least 15 UTC dates. A rate only counts when the window
+   is covered, has enough contact, and holds at least two separate outages, so
+   both paths agree on a clean outage and a recovered one is not held under
+   review by its own rate. Recovery closes after 4 usable answers spanning 18
+   hours.
+3. The run report gains `~ reliability:` lines once a pattern exists.
+4. A `reliability` job in `heartbeat.yml`, separate from the heartbeat so neither
+   can mask the other, keeps one `automated` issue per escalated source. It
+   comments only on stage changes and closes once recovery holds or the source
+   leaves assessment.
+5. Nothing automatic edits `sources.yaml`. At `retirement_eligible` a
+   maintainer records retire, a time-limited exception (at most 30 days, with an
+   owner and expiry), or a fix, after showing with evidence that the upstream
+   owns the failure. TLS verification is never relaxed to obtain an answer.
+6. History before this change is backfilled from committed run reports by
+   `scripts/backfill_source_status.py`, so existing outages are credited rather
+   than restarted. Backfilled interval-held runs read as their status, which
+   can only overstate availability.
+
+The dashboard is unchanged on purpose: the public status page stays minimal, and
+the run report, the JSON, and the issues carry the detail.
+
+**Rejected.** Automatic retirement, because a stage is evidence of
+unavailability, not of fault. Counting scheduler gaps or courtesy-cache runs as
+failures. A faster rate-based path to retirement, which let a source admitted a
+fortnight before it died become eligible after about 16 days. Relaxing TLS for
+SBLAM.
+
+**Verification.** `tests/test_reliability.py` covers outcome mapping, every
+stage threshold including one second before 30 days, scheduler gaps, the
+attempt and date floors, empty and stale answers, recovery, flapping, young
+sources, recovered single outages, scope (retired, dormant, and expired sources
+are not assessed), determinism, `run()` through the real pipeline, a failing
+assessment not stopping publication, the backfill parser against
+`RunReport.summary()`, and the escalation script executed under Node against a
+recording API double. On the backfilled production history it reproduces the
+manual figures: `sblam` retirement-eligible (71 attempts, 32 dates, 30.5 days);
+`jacobrakai_honeypot` and `carpathian` at `incident`.
+
+**Burn-in.** `src/`, `sources.yaml`, and `.github/workflows/` change; part of
+v1.1.0-rc.6.

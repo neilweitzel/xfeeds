@@ -58,6 +58,7 @@ from xfeeds.models import (
     ScoredIndicator,
     SourceConfig,
 )
+from xfeeds.reliability import RELIABILITY_PATH, build_reliability, report_lines
 from xfeeds.score import (
     noncommercial_sources,
     open_sources,
@@ -113,6 +114,8 @@ class RunReport:
     added: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
     filters: dict[str, Any] = field(default_factory=dict)
+    reliability: list[str] = field(default_factory=list)
+    """Sources whose operational record has become a pattern (ADR-076)."""
 
     def summary(self) -> str:
         """Human-readable summary for logs and PR bodies."""
@@ -145,6 +148,8 @@ class RunReport:
             lines.append(f"    {name:24s} {detail}")
         for warning in self.warnings:
             lines.append(f"  ! {warning}")
+        for line in self.reliability:
+            lines.append(f"  ~ reliability: {line}")
         return "\n".join(lines)
 
 
@@ -209,7 +214,16 @@ def collect_all(
         if only and source.name != only:
             continue
 
-        entry: dict[str, Any] = {"status": "ok", "records": 0, "error": None, "cached": False}
+        entry: dict[str, Any] = {
+            "status": "ok",
+            "records": 0,
+            "error": None,
+            "cached": False,
+            # True when min_interval_seconds answered from the cache instead of the
+            # upstream. Such a run says nothing about whether the upstream is up,
+            # so source reliability does not count it (ADR-076).
+            "skipped_by_interval": False,
+        }
         status[source.name] = entry
 
         # Records are held back until every URL for this source has been fetched.
@@ -224,6 +238,8 @@ def collect_all(
             url = source.resolve_url(level, observed_on)
             probe = source.model_copy(update={"url": url})
             result = fetch_source(probe, registry.defaults)
+            if result.skipped_by_interval:
+                entry["skipped_by_interval"] = True
 
             if not result.success:
                 if result.skipped_no_credential:
@@ -666,7 +682,20 @@ def run(
     # Compact state, including withheld sightings so a second independent source
     # can promote them later.
     save_state(kept, observations)
-    append_history(feeds_dir / "history.json", manifest)
+    history = append_history(feeds_dir / "history.json", manifest)
+
+    # Operational reliability is reporting, like insights: it reads the history
+    # just written and changes nothing about this run's feed. A failure here is
+    # logged and the run publishes regardless (ADR-076).
+    try:
+        reliability = build_reliability(history, registry, expired, now)
+        (feeds_dir / RELIABILITY_PATH).write_text(
+            json.dumps(reliability, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        report.reliability = report_lines(reliability)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        logger.warning("reliability_failed", error=str(exc))
+
     (feeds_dir / "run-report.txt").write_text(report.summary() + "\n", encoding="utf-8")
 
     # Aggregate statistics over EVERY source, including the ones we may not

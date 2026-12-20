@@ -223,6 +223,132 @@ through a side channel.
 
 ---
 
+## Operational reliability (ADR-076)
+
+Freshness asks whether a source's evidence is current. Reliability asks a
+separate question: whether the upstream still answers us with something usable.
+Keep them apart. A source can answer every run with frozen data (fresh transport,
+stale evidence), or be current whenever it answers but answer one run in five.
+Reliability never changes scoring; a failed fetch already contributes nothing to
+the run it failed in. What it adds is memory, so a provider dead for a month is
+distinguishable from one that blipped once, and somebody is asked to decide.
+
+### Three dimensions, three owners
+
+| Dimension | Question | Decided by |
+|---|---|---|
+| Operational | Did the upstream answer with usable records? | `feeds/source-reliability.json`, from `feeds/history.json` |
+| Evidence | Is what it said current enough to vote? | `freshness.py` (ADR-052/053/059) |
+| Administrative | Do we keep, except, or retire it? | A maintainer, in a reviewed PR |
+
+### What counts as an observation
+
+Only completed refreshes that **contacted** the upstream. `ok` and `stale` are
+usable; `failed` and `empty` are unusable. Not observations: runs where the
+source was not configured, `skipped` (no API key), `held` (the
+`min_interval_seconds` cache answered), and `expired` (governed by ADR-059). A
+missed or stood-down schedule writes no history entry, so a scheduler outage can
+never count against a provider.
+
+### Stages
+
+Two paths are evaluated and the more severe wins.
+
+**Continuous outage**, measured from the first unusable answer of the current
+unbroken streak:
+
+| Elapsed | Stage | Action |
+|---|---|---|
+| first unusable answer | `degraded` | per-source run-report line, as before |
+| 2 consecutive | `recurring` | run-report reliability line |
+| 24 hours | `incident` | run-report reliability line |
+| 72 hours | `persistent` | run-report reliability line |
+| 7 days | `upstream_review` | **issue opens**: establish ownership with evidence |
+| 14 days | `retirement_watch` | issue: prepare the disposition and coverage impact |
+| 30 days, with at least 30 unusable attempts on at least 15 distinct UTC dates | `retirement_eligible` | issue: **disposition required** |
+| 60 days, same floors | `retirement_overdue` | retire unless an approved exception is in force |
+
+The attempt and date floors stop sparse or interrupted history from passing as a
+month-long outage. Past 30 days without them, the source stays at
+`retirement_watch` and the reason says what is missing.
+
+**Flapping**, for sources that recover just often enough to reset a streak. A
+rate only counts when the window has at least the minimum contact (14, 60, 120
+observations for 7, 30, 60 days, on at least half the window's days), the source
+was already observed when the window opened, and the window holds **at least two
+separate outages**. One continuous outage belongs to the streak path, and once
+it recovers the recovery rules decide when it is over.
+
+| Window | Availability below | Stage |
+|---|---|---|
+| 7 days | 90% | `reliability_review` (run report only) |
+| 30 days | 80% | `degraded_reliability` (issue) |
+| 30 days | 50% | `retirement_watch` (issue) |
+| 60 days | 50% | `retirement_eligible` (issue) |
+
+**Recovery.** One usable answer after an outage of 24 hours or more is
+`recovering`, not healthy. The incident closes after 4 consecutive usable
+answers spanning at least 18 hours. Operational recovery is not re-admission: an
+expired source still needs its `reviewed_on` review, and a retired one a
+reviewed reactivation PR.
+
+### Escalation
+
+The `reliability` job in `heartbeat.yml` reads the committed assessment every
+six hours, inside GitHub like the rest of the automation. It keeps one issue per
+source, titled `xfeeds: source reliability review: <source>` and labelled
+`automated`: opened at an escalated stage, updated silently while the stage
+holds, commented on only when the stage changes, and closed automatically once a
+recovery has held or the source is retired or expired. It never edits
+`sources.yaml`.
+
+### Ownership comes before retirement
+
+A stage is evidence of unavailability, not of fault. Before retiring, the issue
+or the retirement PR must show that the failure is the upstream's:
+
+- the configured endpoint is the provider's documented one;
+- our request meets its documented requirements (user agent, key, rate);
+- the failure reproduces from a GitHub-hosted runner, and ideally from an
+  independent client;
+- no change on our side explains the onset;
+- it is not a runner or shared-network problem affecting unrelated sources.
+
+TLS verification is never relaxed to get an answer. A certificate failure is
+ownership evidence, not something to work around.
+
+### Disposition
+
+At `retirement_eligible`, one of these, in a reviewed PR:
+
+- **Retire.** `enabled: false`, with the last usable answer, the first failure,
+  the ownership evidence, and the tracking issue in `notes`; an ADR; a CHANGELOG
+  entry; and a source-discovery review with reason `retirement`
+  ([below](#source-discovery-process)) if a coverage gap remains. Retired sources
+  are re-probed once at each quarterly review; reactivation goes through
+  admission again.
+- **Retain under an exception.** An ADR naming the owner, the evidence of
+  expected restoration, the coverage reason, and an expiry no more than 30 days
+  out. Extensions need new evidence. No exception survives `retirement_overdue`
+  without a fresh decision, and no exception relaxes freshness, expiry,
+  licensing, or admission.
+- **Fix.** If the failure turns out to be ours, the fix and its regression test
+  close the issue.
+
+An announced shutdown, a withdrawn licence, or a provider confirming permanent
+loss justifies retiring at any stage. A single 404, 410, or certificate error
+does not.
+
+### Limits
+
+History before 2026-12-20 was backfilled from committed run reports
+(`scripts/backfill_source_status.py`). Those reports do not record the
+min-interval cache, so backfilled interval-held runs appear as their status.
+That can only overstate availability. The dashboard is deliberately unchanged;
+the run report, the JSON assessment, and the issues carry this.
+
+---
+
 ## Source discovery process
 
 This is a **review service**, not an auto-add service. The output of every
@@ -393,3 +519,4 @@ same dead data, BSD wrapper.
 | 2026-08-18 | Initial policy. Supersedes the Feodo "wait a month" note from the 2026-08-15 DECISIONS.md pass. Adds stale-source lifecycle, freshness-gated promotion, and source discovery process. |
 | 2026-09-01 | Freshness priority order is now implemented in full (ADR-056), not just step 2. Documents the payload-beats-header rule, the header-block and future-timestamp guards, the committed step-3 ledger, and the new manifest fields. Records that the 2026-09-01 discovery cycle admitted nothing and closed the sefinek churn item as decided-no (ADR-057). |
 | 2026-09-01 | **Staleness is no longer terminal (ADR-059).** Adds the Expired state and a 90-day ceiling: past it a source contributes nothing, cannot be carried forward from state, and does not return without a recorded `reviewed_on`. `dormant` becomes manual expiry rather than a damped vote. Lifecycle states rewritten from five to four, all driven by one number. |
+| 2026-12-20 | **Operational reliability (ADR-076).** Adds per-run source outcomes to `history.json`, `feeds/source-reliability.json`, continuous-outage and flapping stages, the heartbeat escalation job, the ownership test, and the retire / except / fix disposition. Retired sources are re-probed at each quarterly review. |

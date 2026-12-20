@@ -43,3 +43,28 @@ jobs:
           script: |
             const report = JSON.parse(require('fs').readFileSync('heartbeat-report.json', 'utf8'));
             await require('./.github/scripts/heartbeat.cjs')({ github, context, core, report });
+
+  # Source reliability escalation (ADR-076). A separate job so a failed heartbeat
+  # cannot skip it and a GitHub API error here cannot mark the heartbeat unhealthy.
+  # It reads the committed assessment; it never fetches an upstream and never
+  # edits sources.yaml.
+  reliability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Update source reliability reviews
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = 'feeds/source-reliability.json';
+            if (!fs.existsSync(path)) {
+              core.notice(`${path} not written yet; nothing to assess.`);
+              return;
+            }
+            const document = JSON.parse(fs.readFileSync(path, 'utf8'));
+            await require('./.github/scripts/source-reliability.cjs')({ github, context, core, document });
