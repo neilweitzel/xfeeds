@@ -89,6 +89,10 @@ def _cache_paths(config: SourceConfig) -> tuple[Path, Path]:
     return CACHE_DIR / f"{stem}.meta.json", CACHE_DIR / f"{stem}.body"
 
 
+TOMBSTONE: dict[str, Any] = {"url": ""}
+"""Metadata that vouches for no URL, so any body beside it is ignored everywhere."""
+
+
 def _read_cache(config: SourceConfig) -> tuple[dict[str, Any], bytes | None]:
     """Load cached metadata and body. Missing or corrupt cache is not an error."""
     meta_path, body_path = _cache_paths(config)
@@ -97,7 +101,11 @@ def _read_cache(config: SourceConfig) -> tuple[dict[str, Any], bytes | None]:
         try:
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
-            meta = {}
+            # Unreadable metadata vouches for nothing. Reading it as {} would make
+            # it a legacy entry, whose body stale fallback still trusts.
+            meta = dict(TOMBSTONE)
+        if not isinstance(meta, dict):
+            meta = dict(TOMBSTONE)
     body: bytes | None = None
     if body_path.exists():
         try:
@@ -105,10 +113,6 @@ def _read_cache(config: SourceConfig) -> tuple[dict[str, Any], bytes | None]:
         except OSError:
             body = None
     return meta, body
-
-
-TOMBSTONE: dict[str, Any] = {"url": ""}
-"""Metadata that vouches for no URL, so any body beside it is ignored everywhere."""
 
 
 def _write_cache(config: SourceConfig, meta: dict[str, Any], body: bytes | None) -> None:
@@ -149,9 +153,14 @@ def _write_cache(config: SourceConfig, meta: dict[str, Any], body: bytes | None)
 
 
 def _write_meta(meta_path: Path, meta: dict[str, Any]) -> bool:
+    """Atomically replace the metadata file; False if it could not be written."""
+    tmp_path = meta_path.with_name(meta_path.name + ".tmp")
     try:
-        meta_path.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
+        tmp_path.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
+        os.replace(tmp_path, meta_path)
     except OSError:
+        with contextlib.suppress(OSError):
+            tmp_path.unlink(missing_ok=True)
         return False
     return True
 

@@ -374,8 +374,14 @@ def test_failed_body_write_cannot_leave_metadata_pointing_at_an_old_body(
     httpx_mock.add_response(url=today.url, content=b"5.6.7.8\n")
     fetch_source(yesterday, DEFAULTS)
 
-    def no_space(*_: object) -> None:
-        raise OSError(28, "No space left on device")
+    import os as _os
+
+    original_replace = _os.replace
+
+    def no_space(src: Any, dst: Any) -> None:
+        if str(dst).endswith(".body"):
+            raise OSError(28, "No space left on device")
+        original_replace(src, dst)
 
     monkeypatch.setattr("xfeeds.collectors.base.os.replace", no_space)
     fresh = fetch_source(today, DEFAULTS)
@@ -408,8 +414,14 @@ def test_when_the_new_body_cannot_be_written_a_tombstone_disowns_the_old_one(
             raise OSError(13, "Permission denied")
         real_unlink(self, missing_ok=missing_ok)
 
-    def no_replace(*_: object) -> None:
-        raise OSError(13, "Permission denied")
+    import os as _os
+
+    original_replace = _os.replace
+
+    def no_replace(src: Any, dst: Any) -> None:
+        if str(dst).endswith(".body"):
+            raise OSError(13, "Permission denied")
+        original_replace(src, dst)
 
     monkeypatch.setattr("xfeeds.collectors.base.os.replace", no_replace)
     monkeypatch.setattr(Path, "unlink", unlink_except_bodies)
@@ -461,7 +473,7 @@ def test_failed_meta_write_after_a_body_write_cannot_pair_one_url_with_anothers_
 
     def fail_second_meta_write(self: Path, data: str, *args: Any, **kwargs: Any) -> int:
         # Every metadata write fails except a tombstone, so L3's real claim is lost.
-        if self.name.endswith(".meta.json") and json.loads(data) != base.TOMBSTONE:
+        if ".meta.json" in self.name and json.loads(data) != base.TOMBSTONE:
             raise OSError(28, "No space left on device")
         return real_write_text(self, data, *args, **kwargs)
 
@@ -515,3 +527,44 @@ def test_registry_rejects_literal_braces_in_allowlist_urls() -> None:
                 AllowlistSourceConfig(name="a", parser="plain_text", url="https://e.com/{{x}}")
             ],
         )
+
+
+def test_body_is_not_replaced_when_the_old_claim_cannot_be_withdrawn(
+    httpx_mock: HTTPXMock, cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No metadata write works at all: the old body must stay with its own claim."""
+    level8 = _source("https://example.com/levels/8.txt")
+    level3 = _source("https://example.com/levels/3.txt")
+    httpx_mock.add_response(url=level8.url, content=b"8.8.8.8\n", headers={"ETag": '"e8"'})
+    fetch_source(level8, DEFAULTS)
+
+    real_write_text = Path.write_text
+
+    def no_meta(self: Path, data: str, *args: Any, **kwargs: Any) -> int:
+        if ".meta.json" in self.name:
+            raise OSError(28, "No space left on device")
+        return real_write_text(self, data, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", no_meta)
+    httpx_mock.add_response(url=level3.url, content=b"3.3.3.3\n")
+    assert fetch_source(level3, DEFAULTS).content == b"3.3.3.3\n"
+    monkeypatch.setattr(Path, "write_text", real_write_text)
+
+    _, body_path = base._cache_paths(level8)
+    assert body_path.read_bytes() == b"8.8.8.8\n"
+    httpx_mock.add_response(url=level8.url, status_code=304)
+    served = fetch_source(level8, DEFAULTS)
+    assert served.content == b"8.8.8.8\n"
+
+
+def test_unreadable_metadata_vouches_for_nothing(httpx_mock: HTTPXMock, cache: Path) -> None:
+    """A truncated meta file is not a legacy entry: its body is unusable even as fallback."""
+    source = _source("https://example.com/allow.txt", allow_stale_fallback=True)
+    meta_path, body_path = base._cache_paths(source)
+    cache.mkdir(parents=True)
+    meta_path.write_text("", encoding="utf-8")
+    body_path.write_bytes(b"1.2.3.4\n")
+    for _ in range(DEFAULTS.retries):
+        httpx_mock.add_response(status_code=503)
+    result = fetch_source(source, DEFAULTS)
+    assert result.success is False and result.stale_fallback is False

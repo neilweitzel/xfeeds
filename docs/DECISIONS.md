@@ -2715,10 +2715,13 @@ records the URL it describes:
 - A body is never replaced while metadata still names the old URL. The old
   claim is withdrawn first with a tombstone (`{"url": ""}`, which vouches for no
   URL), the body is replaced through a temporary file and an atomic rename, and
-  only then is the new metadata written. A failure at any step leaves the old
-  consistent pair or a tombstone, never one URL's metadata beside another URL's
-  body, so no disk or permission error can turn into substitution. The cost on
-  that failure path is a fresh download next run.
+  only then is the new metadata written. Metadata is itself replaced
+  atomically, and metadata that cannot be read counts as a tombstone. A failure
+  at any step leaves the old consistent pair, a tombstone, or no claim beside a
+  correct body; never one URL's metadata beside another URL's body. The cost on
+  that failure path is one fresh download, and a tombstone drops
+  `last_fetch_time`, so a quota-limited source may be called once more than its
+  interval allows after a disk or permission error.
 - The registry rejects combinations the single-entry cache cannot honour:
   `levels` with `min_interval_seconds` (each level would replace the other's
   entry, so the interval could never apply), literal `{{`/`}}`, and any
