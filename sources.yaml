@@ -873,7 +873,7 @@ sources:
 
   - name: dshield_attacks
     credit: "SANS Internet Storm Center / DShield top attacking sources - isc.sans.edu (CC BY-NC-SA 4.0)"
-    url: https://isc.sans.edu/api/sources/attacks/10000?json
+    url: https://isc.sans.edu/api/sources/attacks/10000/{previous_utc_day}?json
     parser: dshield_api
     independence_class: dshield   # same publisher and sensor network as dshield_block
     weight: 0.5
@@ -901,6 +901,12 @@ sources:
       including feeds/noncommercial/. Rows not seen in the last 2 days are
       dropped (max_row_age_days). The top of the list includes research
       scanners; the ISC scanner-label cap (ADR-070) and GreyNoise handle those.
+      DATED URL since ADR-075: the undated endpoint answers for the current UTC
+      day, which is an empty array for the first hours after midnight (12 empty
+      runs from admission to 2026-12-20, every one between 00:02 and 05:02 UTC;
+      runner probe 2026-12-20 03:19 UTC: undated and today 0 rows, 2026-12-19
+      10,000 rows, all lastseen 2026-12-19). The URL asks for the last completed
+      UTC day before the run, which is always populated.
 
   - name: carpathian
     credit: "Carpathian Threat Intelligence - Carpathian, LLC, https://carpathian.ai/threat-intelligence (CC BY 4.0)"

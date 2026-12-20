@@ -10,6 +10,18 @@ six hours by design. A consumer pinning a tag still fetches the same live URLs.
 
 ## [Unreleased]
 
+### Fixed
+
+- `dshield_attacks` requests the last completed UTC day
+  (`sources/attacks/10000/{previous_utc_day}`) instead of the undated endpoint,
+  which answers for the current, still-filling UTC day. That caused all 12 of the
+  source's `empty` runs since admission and the partial lists in 76 of the other
+  177, 10 of them under 1,000 rows (ADR-075).
+- The source HTTP cache records the URL each entry describes. Validators, 304
+  answers, the `min_interval_seconds` shortcut and stale fallback no longer use a
+  body or `ETag` cached for a different URL. A 304 with no body for the URL now
+  clears the validators, so it cannot repeat indefinitely (ADR-075).
+
 ## [1.1.0-rc.5] - 2026-11-21
 
 Pages publishing hardening only. No source, scoring, feed-contract, refresh

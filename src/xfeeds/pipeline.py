@@ -220,7 +220,8 @@ def collect_all(
 
         levels: list[int | None] = list(source.levels) if source.levels else [None]
         for level in levels:
-            url = source.url.format(level=level) if level is not None else source.url
+            # Placeholders are filled from the run date, not the wall clock (ADR-075).
+            url = source.resolve_url(level, observed_on)
             probe = source.model_copy(update={"url": url})
             result = fetch_source(probe, registry.defaults)
 

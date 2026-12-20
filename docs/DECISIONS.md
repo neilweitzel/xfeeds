@@ -2656,3 +2656,69 @@ existing policy. The rc.4 window, which began with the 09:44 UTC refresh on
 2026-11-21, ends here. The rc.5 window begins with the first scheduled feed
 refresh on rc.5. No source or scoring change, no stable promotion, and no
 Zenodo deposit.
+
+## ADR-075: Ask SANS ISC for a completed day, and scope the HTTP cache to its URL
+
+**Date:** 2026-12-20. **Status:** Accepted for v1.1.0-rc.6. Amends the URL in
+ADR-068.
+
+**Finding.** `dshield_attacks` was reported `empty` in 12 production runs between
+its admission on 2026-10-08 and 2026-12-20, every one between 00:02 and 05:02 UTC.
+Runs that did return rows were often partial: 76 of 177 parsed fewer than 9,990
+of the 10,000 requested, and 10 parsed fewer than 1,000, all between 00:48 and
+07:41 UTC. The refresh logs show
+HTTP 200 with no malformed-row, row-age, or payload-shape warnings, so the parser
+was handed an empty JSON array, not a body it failed to read. A diagnostic run on
+a GitHub-hosted runner
+([run 50574936381](https://github.com/neilweitzel/xfeeds/actions/runs/50574936381),
+2026-12-20 03:19 UTC) asked for the same list three ways: undated, 0 rows; dated
+2026-12-20, 0 rows; dated 2026-12-19, 10,000 rows, every `lastseen` 2026-12-19.
+The undated endpoint answers for the current UTC day, which ISC has not yet
+populated in the first hours after midnight. Third-party descriptions of the
+default disagree (some say "yesterday"); the runner measurement is what this ADR
+relies on.
+
+**Decision.** Request
+`https://isc.sans.edu/api/sources/attacks/10000/{previous_utc_day}?json`, the last
+completed UTC day before the run. `previous_utc_day` is filled from the run's
+`observed_on`, not the wall clock, so a run that crosses midnight requests one URL.
+The registry rejects any placeholder other than `level` and `previous_utc_day`,
+and requires `{level}` exactly when `levels` is set.
+
+The trade is a ranking over one whole day instead of a partial day that is empty
+for up to five hours. Rows are at most one day older than before, well inside
+the 2-day `max_row_age_days` and the 3-day TTL, so the row-age filter keeps every
+row of the requested day at any hour of the run. Class membership, voting-only
+status in every tier, weight, and admission are unchanged: `dshield` still casts
+at most one vote.
+
+**Cache correction.** The HTTP cache is keyed by source name, so a URL that changes
+daily would have sent yesterday's `ETag` and `If-Modified-Since` to today's URL, and
+could have served yesterday's body on a 304 or inside `min_interval_seconds`.
+`ipsum_levels` already shared one entry across six URLs, harmlessly only because
+raw.githubusercontent.com answers a foreign ETag with 200. Cache metadata now
+records the URL it describes:
+
+- Validators are sent, and a 304 is honoured, only for the URL that issued them.
+- A body cached for another URL is unusable for the interval shortcut, a 304, or
+  stale fallback. A different URL is a different resource, so the interval does
+  not suppress it; for ISC that is at most one extra request at the day boundary.
+- A successful fetch replaces the metadata, so a response without an `ETag` no
+  longer inherits an old one.
+- A 304 with no body for this URL fails, discards any other URL's body, keeps the
+  fetch time so a quota-limited upstream is not called again inside its interval,
+  and drops the validators so the next permitted fetch is unconditional. Before,
+  that case could repeat indefinitely.
+- Entries written before this change have no URL. They keep the interval,
+  because it protects AbuseIPDB's five calls a day, but send no validators, which
+  costs one full download per source.
+
+**Verification.** `tests/test_dated_urls.py`: placeholder resolution across month
+and leap-year boundaries, registry validation, the committed `dshield_attacks`
+URL, each cache path above, and `collect_all` through the real fetcher for both a
+populated and an empty completed day (an empty day is still reported `empty`).
+Against the previous `base.py`, the five cache-substitution tests fail; against
+the previous `sources.yaml`, the three `dshield_attacks` tests fail.
+
+**Burn-in.** `sources.yaml` and `src/` change, so v1.1.0-rc.6 is required and the
+rc.5 window ends. No scoring rule, tier membership, or feed-contract change.

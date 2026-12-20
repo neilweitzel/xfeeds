@@ -1,6 +1,7 @@
 import ipaddress
 import os
-from datetime import date, datetime
+import string
+from datetime import date, datetime, timedelta
 from enum import Enum
 from typing import Any
 
@@ -9,6 +10,22 @@ from pydantic import BaseModel, Field, model_validator
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 IPOrNet = IPAddress | IPNetwork
+
+URL_PLACEHOLDERS = frozenset({"level", "previous_utc_day"})
+"""Placeholders a source URL may contain. Anything else is a configuration error.
+
+``level`` is one of the source's ``levels``. ``previous_utc_day`` is the last
+completed UTC day before the run, as ``YYYY-MM-DD`` (ADR-075).
+"""
+
+
+def url_placeholders(url: str) -> set[str]:
+    """Return the ``{name}`` fields in a source URL.
+
+    Parsed with the same formatter that fills them, so validation and
+    substitution cannot disagree about what counts as a placeholder.
+    """
+    return {field for _, field, _, _ in string.Formatter().parse(url) if field is not None}
 
 
 class Band(str, Enum):
@@ -204,6 +221,25 @@ class SourceConfig(BaseModel):
     than no list. Threat feeds must never do this silently.
     """
 
+    def resolve_url(self, level: int | None, observed_on: datetime) -> str:
+        """Fill this source's URL placeholders for one fetch.
+
+        The date comes from the run's ``observed_on``, never the wall clock, so a
+        run requests the same URL however long it takes and tests can pin it.
+        A source with no placeholders gets its URL back unchanged.
+        """
+        fields = url_placeholders(self.url)
+        if not fields:
+            return self.url
+        values: dict[str, str] = {}
+        if "level" in fields:
+            if level is None:
+                raise ValueError(f"Source {self.name} URL needs a level but none was given")
+            values["level"] = str(level)
+        if "previous_utc_day" in fields:
+            values["previous_utc_day"] = (observed_on.date() - timedelta(days=1)).isoformat()
+        return self.url.format_map(values)
+
     def resolved_auth_secret(self) -> str | None:
         """Return this source's API key from the environment, or None if unset.
 
@@ -262,6 +298,18 @@ class Registry(BaseModel):
                 raise ValueError(
                     f"Source {source.name} is a benign_cap source; it must set vote: false, "
                     "redistribute: false and redistribute_noncommercial: false"
+                )
+
+            fields = url_placeholders(source.url)
+            unknown = fields - URL_PLACEHOLDERS
+            if unknown:
+                raise ValueError(
+                    f"Source {source.name} URL has unknown placeholder(s): {sorted(unknown)}"
+                )
+            if ("level" in fields) != bool(source.levels):
+                raise ValueError(
+                    f"Source {source.name} must use {{level}} in its URL if and only if it "
+                    "sets levels"
                 )
 
             if source.vote and source.weight == 0.0:

@@ -119,6 +119,19 @@ def _write_cache(config: SourceConfig, meta: dict[str, Any], body: bytes | None)
         logger.warning("cache_write_failed", source=config.name, error=str(e))
 
 
+def _forget_body(config: SourceConfig) -> None:
+    """Delete a cached body that no longer belongs to the URL being cached.
+
+    Without this, metadata re-pointed at a new URL would sit beside the old URL's
+    body, and the next interval-suppressed run would serve it as this URL's.
+    """
+    _, body_path = _cache_paths(config)
+    try:
+        body_path.unlink(missing_ok=True)
+    except OSError as e:
+        logger.warning("cache_body_discard_failed", source=config.name, error=str(e))
+
+
 def fetch_source(config: SourceConfig, defaults: DefaultsConfig) -> CollectorResult:
     """Fetch one source.
 
@@ -128,10 +141,23 @@ def fetch_source(config: SourceConfig, defaults: DefaultsConfig) -> CollectorRes
     meta, cached_body = _read_cache(config)
     now = time.time()
 
+    # The cache is keyed by source name, but a source's URL can change between
+    # fetches: dated URLs roll over at midnight UTC (ADR-075) and ipsum's levels
+    # share one name. A body or validator from a different URL describes a
+    # different resource. Entries written before the URL was recorded carry no
+    # "url"; they still honour the interval, because that protects an upstream's
+    # quota, but their validators are never sent.
+    cached_url = meta.get("url")
+    same_resource = cached_url == config.url
+    other_resource = cached_url is not None and not same_resource
+    if other_resource:
+        # Not this URL's body: unusable for the interval, a 304, or stale fallback.
+        cached_body = None
+
     # --- upstream protection: has the minimum interval elapsed? -------------
     interval = config.min_interval_seconds
     last_fetch = float(meta.get("last_fetch_time", 0.0))
-    if interval and (now - last_fetch) < interval:
+    if interval and (now - last_fetch) < interval and not other_resource:
         if cached_body is not None:
             logger.info(
                 "source_served_from_cache",
@@ -156,9 +182,9 @@ def fetch_source(config: SourceConfig, defaults: DefaultsConfig) -> CollectorRes
         )
 
     headers = {"User-Agent": defaults.user_agent}
-    if meta.get("etag"):
+    if same_resource and meta.get("etag"):
         headers["If-None-Match"] = str(meta["etag"])
-    if meta.get("last_modified"):
+    if same_resource and meta.get("last_modified"):
         headers["If-Modified-Since"] = str(meta["last_modified"])
 
     if config.auth == "header" and config.auth_header:
@@ -199,15 +225,23 @@ def fetch_source(config: SourceConfig, defaults: DefaultsConfig) -> CollectorRes
             response = _do_fetch(client)
 
             if response.status_code == 304:
-                meta["last_fetch_time"] = now
-                _write_cache(config, meta, None)
-                if cached_body is None:
+                if cached_body is None or not same_resource:
+                    # Nothing cached for THIS url, so there is no body the 304 can
+                    # refer to, and serving another URL's body would be silent
+                    # substitution. The fetch time is still recorded, because the
+                    # request still counted against the upstream's quota, but the
+                    # validators are dropped so the next permitted fetch is
+                    # unconditional and returns a body instead of another 304.
+                    _forget_body(config)
+                    _write_cache(config, {"last_fetch_time": now, "url": config.url}, None)
                     return CollectorResult(
                         success=False,
                         error="upstream returned 304 but no cached body is available",
                         status_code=304,
                         not_modified=True,
                     )
+                meta["last_fetch_time"] = now
+                _write_cache(config, meta, None)
                 return CollectorResult(
                     success=True,
                     content=cached_body,
@@ -241,7 +275,9 @@ def fetch_source(config: SourceConfig, defaults: DefaultsConfig) -> CollectorRes
                         status_code=response.status_code,
                     )
 
-            meta["last_fetch_time"] = now
+            # Validators from another URL must not survive into this entry: a
+            # response without an ETag would otherwise inherit the old one.
+            meta = {"last_fetch_time": now, "url": config.url}
             if response.headers.get("etag"):
                 meta["etag"] = response.headers["etag"]
             if response.headers.get("last-modified"):
