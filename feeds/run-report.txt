@@ -1,40 +1,38 @@
-xfeeds run 2026-12-28T08:03:47.125784+00:00
-  sources:   26/28 ok (1 dormant)
-  published: 12921 (high 9683, medium 3238)
-  withheld:  45876 single-source
-  deltas:    +208 / -58
+xfeeds run 2026-12-28T18:59:15.697729+00:00
+  sources:   27/28 ok (1 dormant)
+  published: 12971 (high 9724, medium 3247)
+  withheld:  47052 single-source
+  deltas:    +113 / -63
     abuseipdb_blacklist      10000 records
     binary_defense           4855 records
-    blocklist_de             25125 records
-    blocklist_de_strongips   308 records
-    bruteforceblocker        1878 records
-    carpathian               failed (request error: [Errno 111] Connection refused)
+    blocklist_de             25270 records
+    blocklist_de_strongips   309 records
+    bruteforceblocker        1877 records
+    carpathian               722 records
     cins_army                15000 records
-    dataplane_proto41        50167 records
-    dataplane_smtpgreet      12317 records
-    dataplane_sshclient      27699 records
-    dataplane_sshpwauth      14831 records
-    dataplane_telnetlogin    34861 records
-    dataplane_vncrfb         3653 records
+    dataplane_proto41        50072 records
+    dataplane_smtpgreet      12196 records
+    dataplane_sshclient      28076 records
+    dataplane_sshpwauth      15044 records
+    dataplane_telnetlogin    34733 records
+    dataplane_vncrfb         3624 records
     dshield_attacks          10000 records
     dshield_block            20 records
-    et_compromised           1884 records
+    et_compromised           1865 records
     feodo_tracker            expired
-    greensnow                2434 records
+    greensnow                2006 records
     ipsum_levels             37503 records
-    ipthreat                 2781 records
+    ipthreat                 2746 records
     isc_research_scanners    812 records
     jacobrakai_honeypot      failed (HTTP 530)
     reportedip               12234 records
     spamhaus_drop_v4         1768 records
     spamhaus_drop_v6         91 records
-    stopforumspam_listed     47833 records
-    threatfox                6765 records
-    tor_exits                1342 records
+    stopforumspam_listed     48794 records
+    threatfox                6643 records
+    tor_exits                1344 records
     turris_greylist          9297 records
   ! jacobrakai_honeypot: HTTP 530
-  ! carpathian: request error: [Errno 111] Connection refused
-  ! 2388 records capped high -> medium as benign scanners
-  ~ reliability: carpathian: recurring [watching] 2 consecutive unusable answers (failed) from 2026-12-28T01:02:16.038468+00:00 to 2026-12-28T08:03:47.125784+00:00 (0.3 days, 1 UTC dates)
-  ~ reliability: dshield_attacks: reliability_review [watching] 7-day availability 80% (16/20) is below 90%
-  ~ reliability: jacobrakai_honeypot: upstream_review [escalated] 29 consecutive unusable answers (failed) from 2026-12-18T17:42:19.766424+00:00 to 2026-12-28T08:03:47.125784+00:00 (9.6 days, 11 UTC dates)
+  ! 2399 records capped high -> medium as benign scanners
+  ~ reliability: dshield_attacks: reliability_review [watching] 7-day availability 85% (17/20) is below 90%
+  ~ reliability: jacobrakai_honeypot: upstream_review [escalated] 30 consecutive unusable answers (failed) from 2026-12-18T17:42:19.766424+00:00 to 2026-12-28T18:59:15.697729+00:00 (10.1 days, 11 UTC dates)
