@@ -1,9 +1,8 @@
-# xfeeds ipset (IPv4 only) - generated 2026-12-30T16:04:12.902379+00:00
+# xfeeds ipset (IPv4 only) - generated 2026-12-30T22:03:39.345105+00:00
 # https://github.com/neilweitzel/xfeeds
 # 92 record(s) of the other address family are NOT in this file; see iptables6.ipset
 create xfeeds hash:net family inet -exist
 flush xfeeds
-add xfeeds 1.0.175.184
 add xfeeds 1.1.220.166
 add xfeeds 1.6.72.106
 add xfeeds 1.10.16.0/20
@@ -13,6 +12,7 @@ add xfeeds 1.19.0.0/16
 add xfeeds 1.20.151.114
 add xfeeds 1.26.90.14
 add xfeeds 1.32.128.0/18
+add xfeeds 1.162.202.173
 add xfeeds 1.179.247.18
 add xfeeds 1.214.214.114
 add xfeeds 1.221.65.174
@@ -211,7 +211,6 @@ add xfeeds 8.211.7.142
 add xfeeds 8.211.9.174
 add xfeeds 8.211.15.33
 add xfeeds 8.211.16.92
-add xfeeds 8.211.37.42
 add xfeeds 8.211.39.61
 add xfeeds 8.211.41.12
 add xfeeds 8.211.43.157
@@ -239,16 +238,13 @@ add xfeeds 8.216.7.135
 add xfeeds 8.216.8.6
 add xfeeds 8.216.8.90
 add xfeeds 8.216.8.253
-add xfeeds 8.216.9.236
 add xfeeds 8.216.12.108
 add xfeeds 8.216.13.97
 add xfeeds 8.216.13.106
 add xfeeds 8.216.13.201
-add xfeeds 8.216.14.99
 add xfeeds 8.216.14.190
 add xfeeds 8.216.15.41
 add xfeeds 8.216.16.118
-add xfeeds 8.216.17.50
 add xfeeds 8.216.17.164
 add xfeeds 8.216.17.228
 add xfeeds 8.218.57.249
@@ -275,6 +271,7 @@ add xfeeds 12.71.208.248
 add xfeeds 12.156.67.18
 add xfeeds 13.52.79.2
 add xfeeds 13.57.208.213
+add xfeeds 13.75.199.178
 add xfeeds 13.140.134.81
 add xfeeds 13.140.137.96
 add xfeeds 13.140.144.134
@@ -412,6 +409,7 @@ add xfeeds 18.232.152.95
 add xfeeds 18.234.45.156
 add xfeeds 18.236.152.139
 add xfeeds 19.200.0.0/16
+add xfeeds 20.2.82.176
 add xfeeds 20.2.89.114
 add xfeeds 20.24.137.18
 add xfeeds 20.48.48.178
@@ -1304,6 +1302,7 @@ add xfeeds 45.148.10.240
 add xfeeds 45.148.10.250
 add xfeeds 45.150.173.126
 add xfeeds 45.150.212.0/22
+add xfeeds 45.151.155.108
 add xfeeds 45.152.149.0/24
 add xfeeds 45.153.34.0/24
 add xfeeds 45.153.34.87
@@ -1424,6 +1423,7 @@ add xfeeds 46.135.107.228
 add xfeeds 46.151.178.14
 add xfeeds 46.151.182.0/24
 add xfeeds 46.151.182.95
+add xfeeds 46.151.182.191
 add xfeeds 46.151.183.0/24
 add xfeeds 46.152.87.159
 add xfeeds 46.163.187.29
@@ -1432,6 +1432,7 @@ add xfeeds 46.174.204.0/22
 add xfeeds 46.187.89.93
 add xfeeds 46.188.52.59
 add xfeeds 46.191.166.35
+add xfeeds 46.191.197.143
 add xfeeds 46.197.92.42
 add xfeeds 46.210.88.103
 add xfeeds 46.218.112.38
@@ -1494,7 +1495,6 @@ add xfeeds 47.84.141.101
 add xfeeds 47.84.142.16
 add xfeeds 47.84.142.72
 add xfeeds 47.84.142.238
-add xfeeds 47.84.143.191
 add xfeeds 47.84.143.247
 add xfeeds 47.84.199.160
 add xfeeds 47.84.202.173
@@ -1517,11 +1517,11 @@ add xfeeds 47.89.255.48
 add xfeeds 47.90.137.149
 add xfeeds 47.91.1.241
 add xfeeds 47.91.74.226
-add xfeeds 47.91.75.137
 add xfeeds 47.91.94.53
 add xfeeds 47.91.94.133
 add xfeeds 47.93.57.30
 add xfeeds 47.94.122.58
+add xfeeds 47.95.113.115
 add xfeeds 47.103.2.53
 add xfeeds 47.103.36.53
 add xfeeds 47.103.90.33
@@ -1538,7 +1538,6 @@ add xfeeds 47.117.146.192
 add xfeeds 47.117.189.108
 add xfeeds 47.120.4.180
 add xfeeds 47.120.30.67
-add xfeeds 47.121.26.94
 add xfeeds 47.202.117.233
 add xfeeds 47.236.198.185
 add xfeeds 47.237.112.21
@@ -1594,7 +1593,6 @@ add xfeeds 47.251.24.77
 add xfeeds 47.251.25.232
 add xfeeds 47.251.26.30
 add xfeeds 47.251.34.170
-add xfeeds 47.251.49.104
 add xfeeds 47.251.57.96
 add xfeeds 47.251.67.227
 add xfeeds 47.251.76.211
@@ -1626,7 +1624,6 @@ add xfeeds 47.253.218.190
 add xfeeds 47.253.224.181
 add xfeeds 47.254.44.103
 add xfeeds 47.254.44.193
-add xfeeds 47.254.44.235
 add xfeeds 47.254.53.137
 add xfeeds 47.254.64.75
 add xfeeds 47.254.66.99
@@ -1771,6 +1768,7 @@ add xfeeds 50.81.223.202
 add xfeeds 50.82.130.170
 add xfeeds 50.84.211.204
 add xfeeds 50.114.236.205
+add xfeeds 50.121.186.125
 add xfeeds 50.144.88.58
 add xfeeds 50.174.246.75
 add xfeeds 50.188.96.138
@@ -1795,9 +1793,11 @@ add xfeeds 51.75.253.68
 add xfeeds 51.77.180.61
 add xfeeds 51.91.96.79
 add xfeeds 51.103.139.63
+add xfeeds 51.107.188.173
 add xfeeds 51.148.67.85
 add xfeeds 51.158.149.36
 add xfeeds 51.158.205.47
+add xfeeds 51.158.205.203
 add xfeeds 51.158.236.37
 add xfeeds 51.159.4.12
 add xfeeds 51.159.5.6
@@ -1805,6 +1805,7 @@ add xfeeds 51.159.64.158
 add xfeeds 51.159.111.44
 add xfeeds 51.161.47.243
 add xfeeds 51.161.148.163
+add xfeeds 51.170.135.101
 add xfeeds 51.178.84.57
 add xfeeds 51.195.40.26
 add xfeeds 51.219.228.118
@@ -2026,6 +2027,8 @@ add xfeeds 61.82.222.71
 add xfeeds 61.83.184.112
 add xfeeds 61.133.160.28
 add xfeeds 61.139.187.59
+add xfeeds 61.141.69.10
+add xfeeds 61.142.85.190
 add xfeeds 61.142.244.229
 add xfeeds 61.145.56.3
 add xfeeds 61.145.181.7
@@ -2105,6 +2108,7 @@ add xfeeds 63.246.160.0/19
 add xfeeds 64.15.0.0/20
 add xfeeds 64.23.237.86
 add xfeeds 64.24.91.226
+add xfeeds 64.25.5.67
 add xfeeds 64.53.7.231
 add xfeeds 64.69.97.0/24
 add xfeeds 64.69.98.0/24
@@ -2287,6 +2291,7 @@ add xfeeds 69.5.20.205
 add xfeeds 69.5.21.194
 add xfeeds 69.5.21.196
 add xfeeds 69.6.207.8
+add xfeeds 69.6.215.53
 add xfeeds 69.6.221.18
 add xfeeds 69.6.234.27
 add xfeeds 69.33.250.0/23
@@ -2368,11 +2373,11 @@ add xfeeds 71.204.14.84
 add xfeeds 71.229.43.123
 add xfeeds 71.236.227.219
 add xfeeds 71.241.196.199
+add xfeeds 72.8.196.236
 add xfeeds 72.42.194.230
 add xfeeds 72.56.18.45
 add xfeeds 72.56.250.160
 add xfeeds 72.56.254.73
-add xfeeds 72.167.51.251
 add xfeeds 72.167.133.102
 add xfeeds 72.194.42.156
 add xfeeds 72.202.229.41
@@ -2455,6 +2460,7 @@ add xfeeds 77.53.181.151
 add xfeeds 77.60.231.50
 add xfeeds 77.66.192.91
 add xfeeds 77.67.26.32
+add xfeeds 77.67.26.34
 add xfeeds 77.67.26.36
 add xfeeds 77.67.26.39
 add xfeeds 77.67.26.47
@@ -2490,7 +2496,15 @@ add xfeeds 77.90.185.224
 add xfeeds 77.90.185.226
 add xfeeds 77.90.185.230
 add xfeeds 77.90.185.243
+add xfeeds 77.91.65.26
+add xfeeds 77.91.65.27
+add xfeeds 77.91.65.28
 add xfeeds 77.91.65.29
+add xfeeds 77.91.65.31
+add xfeeds 77.91.65.32
+add xfeeds 77.91.65.34
+add xfeeds 77.91.65.35
+add xfeeds 77.91.65.37
 add xfeeds 77.91.65.91
 add xfeeds 77.91.65.97
 add xfeeds 77.91.71.10
@@ -2568,6 +2582,7 @@ add xfeeds 77.239.124.157
 add xfeeds 77.239.124.158
 add xfeeds 77.239.124.161
 add xfeeds 77.239.124.169
+add xfeeds 77.239.124.188
 add xfeeds 77.239.124.208
 add xfeeds 77.239.124.209
 add xfeeds 77.239.124.210
@@ -2680,6 +2695,7 @@ add xfeeds 79.124.60.250
 add xfeeds 79.124.62.0/24
 add xfeeds 79.127.126.249
 add xfeeds 79.127.217.37
+add xfeeds 79.127.222.201
 add xfeeds 79.138.90.195
 add xfeeds 80.29.120.165
 add xfeeds 80.64.174.100
@@ -2750,6 +2766,7 @@ add xfeeds 81.19.216.102
 add xfeeds 81.19.216.103
 add xfeeds 81.19.216.104
 add xfeeds 81.19.216.105
+add xfeeds 81.19.216.107
 add xfeeds 81.19.216.109
 add xfeeds 81.19.216.110
 add xfeeds 81.19.216.112
@@ -3074,6 +3091,7 @@ add xfeeds 88.255.189.50
 add xfeeds 89.18.16.0/22
 add xfeeds 89.18.20.0/22
 add xfeeds 89.19.59.83
+add xfeeds 89.22.168.34
 add xfeeds 89.23.126.0/24
 add xfeeds 89.27.164.183
 add xfeeds 89.32.41.0/24
@@ -3170,7 +3188,20 @@ add xfeeds 91.92.21.3
 add xfeeds 91.92.21.7
 add xfeeds 91.92.21.9
 add xfeeds 91.92.21.11
+add xfeeds 91.92.21.36
+add xfeeds 91.92.21.37
+add xfeeds 91.92.21.38
+add xfeeds 91.92.21.39
+add xfeeds 91.92.21.40
+add xfeeds 91.92.21.41
+add xfeeds 91.92.21.42
+add xfeeds 91.92.21.43
+add xfeeds 91.92.21.52
+add xfeeds 91.92.21.53
 add xfeeds 91.92.21.54
+add xfeeds 91.92.21.56
+add xfeeds 91.92.21.57
+add xfeeds 91.92.21.59
 add xfeeds 91.92.33.46
 add xfeeds 91.92.35.7
 add xfeeds 91.92.40.0/24
@@ -3522,6 +3553,7 @@ add xfeeds 95.94.205.12
 add xfeeds 95.105.52.153
 add xfeeds 95.129.80.0/21
 add xfeeds 95.133.192.37
+add xfeeds 95.134.162.156
 add xfeeds 95.135.125.128
 add xfeeds 95.155.168.0/22
 add xfeeds 95.155.174.0/23
@@ -3953,6 +3985,7 @@ add xfeeds 103.119.0.0/22
 add xfeeds 103.121.20.18
 add xfeeds 103.122.223.0/24
 add xfeeds 103.123.53.42
+add xfeeds 103.123.72.12
 add xfeeds 103.130.90.169
 add xfeeds 103.132.199.6
 add xfeeds 103.132.230.76
@@ -4090,11 +4123,13 @@ add xfeeds 103.213.238.90
 add xfeeds 103.214.74.0/24
 add xfeeds 103.214.74.136
 add xfeeds 103.214.74.137
+add xfeeds 103.214.74.138
 add xfeeds 103.214.174.145
 add xfeeds 103.214.174.245
 add xfeeds 103.215.80.0/22
 add xfeeds 103.218.106.238
 add xfeeds 103.218.241.7
+add xfeeds 103.224.32.92
 add xfeeds 103.225.144.0/22
 add xfeeds 103.228.60.0/22
 add xfeeds 103.228.144.95
@@ -4134,6 +4169,7 @@ add xfeeds 103.248.68.0/22
 add xfeeds 103.248.76.0/22
 add xfeeds 103.248.120.6
 add xfeeds 103.249.72.0/22
+add xfeeds 103.250.11.156
 add xfeeds 103.250.224.0/22
 add xfeeds 103.251.141.242
 add xfeeds 103.251.143.14
@@ -4313,7 +4349,6 @@ add xfeeds 104.167.25.0/24
 add xfeeds 104.168.4.38
 add xfeeds 104.193.228.0/22
 add xfeeds 104.194.37.176
-add xfeeds 104.204.64.240
 add xfeeds 104.208.108.166
 add xfeeds 104.211.152.128
 add xfeeds 104.211.186.102
@@ -4555,10 +4590,77 @@ add xfeeds 111.70.34.21
 add xfeeds 111.70.38.248
 add xfeeds 111.70.42.105
 add xfeeds 111.70.52.198
+add xfeeds 111.88.87.30
+add xfeeds 111.88.87.31
+add xfeeds 111.88.87.32
+add xfeeds 111.88.87.33
+add xfeeds 111.88.87.34
+add xfeeds 111.88.87.35
+add xfeeds 111.88.87.36
+add xfeeds 111.88.87.37
+add xfeeds 111.88.87.38
+add xfeeds 111.88.87.39
+add xfeeds 111.88.87.40
+add xfeeds 111.88.87.41
+add xfeeds 111.88.87.42
+add xfeeds 111.88.87.57
+add xfeeds 111.88.87.58
+add xfeeds 111.88.87.60
+add xfeeds 111.88.87.61
+add xfeeds 111.88.87.63
+add xfeeds 111.88.87.64
+add xfeeds 111.88.87.65
+add xfeeds 111.88.87.66
+add xfeeds 111.88.87.67
+add xfeeds 111.88.87.68
+add xfeeds 111.88.87.70
+add xfeeds 111.88.87.141
+add xfeeds 111.88.87.142
+add xfeeds 111.88.87.143
+add xfeeds 111.88.87.144
+add xfeeds 111.88.87.145
+add xfeeds 111.88.87.147
+add xfeeds 111.88.87.148
+add xfeeds 111.88.87.149
+add xfeeds 111.88.87.150
+add xfeeds 111.88.87.151
+add xfeeds 111.88.87.152
+add xfeeds 111.88.87.153
+add xfeeds 111.88.87.154
+add xfeeds 111.88.87.155
+add xfeeds 111.88.87.156
+add xfeeds 111.88.87.157
+add xfeeds 111.88.87.158
+add xfeeds 111.88.87.160
+add xfeeds 111.88.87.161
+add xfeeds 111.88.87.162
+add xfeeds 111.88.87.163
+add xfeeds 111.88.87.165
+add xfeeds 111.88.87.166
+add xfeeds 111.88.87.167
+add xfeeds 111.88.87.169
+add xfeeds 111.88.87.170
+add xfeeds 111.88.87.171
 add xfeeds 111.88.87.172
 add xfeeds 111.88.87.173
+add xfeeds 111.88.87.176
 add xfeeds 111.88.87.177
+add xfeeds 111.88.87.178
 add xfeeds 111.88.87.179
+add xfeeds 111.88.87.180
+add xfeeds 111.88.87.181
+add xfeeds 111.88.87.182
+add xfeeds 111.88.87.183
+add xfeeds 111.88.87.184
+add xfeeds 111.88.87.186
+add xfeeds 111.88.87.187
+add xfeeds 111.88.87.188
+add xfeeds 111.88.87.189
+add xfeeds 111.88.87.191
+add xfeeds 111.88.87.192
+add xfeeds 111.88.87.193
+add xfeeds 111.88.87.194
+add xfeeds 111.88.87.195
 add xfeeds 111.90.140.0/23
 add xfeeds 111.90.142.0/23
 add xfeeds 111.90.147.0/24
@@ -4778,10 +4880,10 @@ add xfeeds 116.141.36.241
 add xfeeds 116.141.69.38
 add xfeeds 116.163.22.44
 add xfeeds 116.198.220.177
+add xfeeds 116.204.183.208
 add xfeeds 116.228.233.93
 add xfeeds 116.230.222.155
 add xfeeds 116.231.105.48
-add xfeeds 116.235.15.153
 add xfeeds 116.237.181.57
 add xfeeds 116.254.101.102
 add xfeeds 116.254.112.229
@@ -5089,7 +5191,6 @@ add xfeeds 120.157.237.156
 add xfeeds 120.159.245.67
 add xfeeds 120.193.9.169
 add xfeeds 120.195.26.54
-add xfeeds 120.196.86.140
 add xfeeds 120.196.114.61
 add xfeeds 120.196.228.58
 add xfeeds 120.197.156.148
@@ -5287,7 +5388,6 @@ add xfeeds 123.136.92.0/22
 add xfeeds 123.138.15.66
 add xfeeds 123.138.18.10
 add xfeeds 123.139.118.91
-add xfeeds 123.159.93.221
 add xfeeds 123.163.51.4
 add xfeeds 123.174.248.150
 add xfeeds 123.176.38.70
@@ -5617,6 +5717,7 @@ add xfeeds 138.125.0.0/16
 add xfeeds 138.197.13.185
 add xfeeds 138.197.15.182
 add xfeeds 138.197.16.14
+add xfeeds 138.197.125.49
 add xfeeds 138.197.189.197
 add xfeeds 138.197.219.142
 add xfeeds 138.199.216.128
@@ -6088,6 +6189,7 @@ add xfeeds 152.32.230.94
 add xfeeds 152.32.230.104
 add xfeeds 152.32.234.39
 add xfeeds 152.32.234.184
+add xfeeds 152.32.235.69
 add xfeeds 152.32.235.78
 add xfeeds 152.32.235.85
 add xfeeds 152.32.235.96
@@ -6602,6 +6704,7 @@ add xfeeds 165.154.202.254
 add xfeeds 165.154.203.20
 add xfeeds 165.154.206.35
 add xfeeds 165.154.206.139
+add xfeeds 165.154.208.147
 add xfeeds 165.154.208.159
 add xfeeds 165.154.218.158
 add xfeeds 165.154.227.8
@@ -6638,6 +6741,7 @@ add xfeeds 166.1.5.9
 add xfeeds 166.1.144.62
 add xfeeds 166.62.41.13
 add xfeeds 166.143.3.177
+add xfeeds 166.169.210.84
 add xfeeds 166.239.184.117
 add xfeeds 167.31.0.0/16
 add xfeeds 167.71.8.90
@@ -6658,6 +6762,7 @@ add xfeeds 167.99.135.42
 add xfeeds 167.99.147.11
 add xfeeds 167.99.156.207
 add xfeeds 167.99.179.244
+add xfeeds 167.99.186.200
 add xfeeds 167.99.194.101
 add xfeeds 167.104.100.77
 add xfeeds 167.114.115.234
@@ -7660,6 +7765,7 @@ add xfeeds 187.92.28.238
 add xfeeds 187.92.192.98
 add xfeeds 187.93.68.178
 add xfeeds 187.93.202.22
+add xfeeds 187.94.255.213
 add xfeeds 187.102.160.122
 add xfeeds 187.107.27.62
 add xfeeds 187.108.1.142
@@ -7673,7 +7779,6 @@ add xfeeds 187.132.134.205
 add xfeeds 187.141.71.166
 add xfeeds 187.141.109.234
 add xfeeds 187.170.31.155
-add xfeeds 187.192.124.179
 add xfeeds 187.194.140.116
 add xfeeds 187.194.140.184
 add xfeeds 187.212.3.75
@@ -7828,7 +7933,6 @@ add xfeeds 191.210.133.134
 add xfeeds 191.217.210.72
 add xfeeds 191.232.233.214
 add xfeeds 191.234.184.56
-add xfeeds 191.248.99.119
 add xfeeds 191.255.205.179
 add xfeeds 192.5.56.0/24
 add xfeeds 192.5.103.0/24
@@ -7945,7 +8049,21 @@ add xfeeds 193.8.186.56
 add xfeeds 193.8.186.58
 add xfeeds 193.8.186.60
 add xfeeds 193.8.186.64
+add xfeeds 193.8.186.78
 add xfeeds 193.8.186.79
+add xfeeds 193.8.186.80
+add xfeeds 193.8.186.81
+add xfeeds 193.8.186.82
+add xfeeds 193.8.186.83
+add xfeeds 193.8.186.85
+add xfeeds 193.8.186.86
+add xfeeds 193.8.186.87
+add xfeeds 193.8.186.88
+add xfeeds 193.8.186.89
+add xfeeds 193.8.186.90
+add xfeeds 193.8.186.91
+add xfeeds 193.8.186.92
+add xfeeds 193.8.186.93
 add xfeeds 193.8.187.3
 add xfeeds 193.8.187.4
 add xfeeds 193.8.187.5
@@ -8024,7 +8142,6 @@ add xfeeds 193.178.158.0/24
 add xfeeds 193.178.159.45
 add xfeeds 193.202.82.0/23
 add xfeeds 193.226.76.0/24
-add xfeeds 193.233.84.85
 add xfeeds 193.233.200.0/24
 add xfeeds 193.233.248.0/22
 add xfeeds 193.233.255.0/24
@@ -8170,6 +8287,7 @@ add xfeeds 195.178.110.135
 add xfeeds 195.178.110.137
 add xfeeds 195.178.110.155
 add xfeeds 195.178.110.157
+add xfeeds 195.178.110.199
 add xfeeds 195.178.110.204
 add xfeeds 195.178.110.210
 add xfeeds 195.178.110.217
@@ -8724,6 +8842,7 @@ add xfeeds 202.168.80.0/22
 add xfeeds 202.170.75.0/24
 add xfeeds 202.183.0.0/19
 add xfeeds 202.187.73.88
+add xfeeds 202.189.23.5
 add xfeeds 202.189.80.0/20
 add xfeeds 203.6.235.51
 add xfeeds 203.9.0.0/19
@@ -9462,6 +9581,7 @@ add xfeeds 220.177.133.191
 add xfeeds 220.178.39.106
 add xfeeds 220.180.166.214
 add xfeeds 220.189.239.206
+add xfeeds 220.190.115.38
 add xfeeds 220.235.191.87
 add xfeeds 220.240.133.134
 add xfeeds 220.244.72.100
@@ -9474,7 +9594,6 @@ add xfeeds 220.246.42.222
 add xfeeds 220.246.42.227
 add xfeeds 220.246.47.169
 add xfeeds 220.247.224.226
-add xfeeds 220.247.237.74
 add xfeeds 220.250.52.94
 add xfeeds 220.253.234.184
 add xfeeds 221.0.170.18
