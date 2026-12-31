@@ -1,39 +1,41 @@
-xfeeds run 2026-12-30T22:03:39.345105+00:00
-  sources:   27/28 ok (1 dormant)
-  published: 13215 (high 9805, medium 3410)
-  withheld:  48991 single-source
-  deltas:    +160 / -26
+xfeeds run 2026-12-31T10:46:46.959062+00:00
+  sources:   26/28 ok (1 dormant)
+  published: 13153 (high 9687, medium 3466)
+  withheld:  48289 single-source
+  deltas:    +339 / -401
     abuseipdb_blacklist      10000 records
-    binary_defense           5331 records
-    blocklist_de             27307 records
-    blocklist_de_strongips   305 records
-    bruteforceblocker        1987 records
-    carpathian               714 records
+    binary_defense           5574 records
+    blocklist_de             26960 records
+    blocklist_de_strongips   307 records
+    bruteforceblocker        1980 records
+    carpathian               failed (request error: timed out)
     cins_army                15000 records
-    dataplane_proto41        49826 records
-    dataplane_smtpgreet      11522 records
-    dataplane_sshclient      31067 records
-    dataplane_sshpwauth      18458 records
-    dataplane_telnetlogin    33762 records
-    dataplane_vncrfb         3844 records
-    dshield_attacks          9994 records
+    dataplane_proto41        49588 records
+    dataplane_smtpgreet      11172 records
+    dataplane_sshclient      31731 records
+    dataplane_sshpwauth      19227 records
+    dataplane_telnetlogin    33636 records
+    dataplane_vncrfb         3822 records
+    dshield_attacks          9996 records
     dshield_block            20 records
     et_compromised           1859 records
     feodo_tracker            expired
-    greensnow                2037 records
-    ipsum_levels             35940 records
-    ipthreat                 2926 records
-    isc_research_scanners    812 records
+    greensnow                2408 records
+    ipsum_levels             37544 records
+    ipthreat                 3086 records
+    isc_research_scanners    12109 records
     jacobrakai_honeypot      failed (HTTP 530)
-    reportedip               12158 records
+    reportedip               11931 records
     spamhaus_drop_v4         1768 records
     spamhaus_drop_v6         91 records
-    stopforumspam_listed     48167 records
-    threatfox                5966 records
-    tor_exits                1348 records
-    turris_greylist          9783 records
+    stopforumspam_listed     47350 records
+    threatfox                5823 records
+    tor_exits                1343 records
+    turris_greylist          9824 records
   ! jacobrakai_honeypot: HTTP 530
-  ! 2485 records capped high -> medium as benign scanners
-  ~ reliability: carpathian: reliability_review [watching] 7-day availability 86% (18/21) is below 90%
+  ! carpathian: request error: timed out
+  ! 2491 records capped high -> medium as benign scanners
+  ! 6 records capped high -> medium as labelled research scanners
+  ~ reliability: carpathian: reliability_review [watching] 7-day availability 81% (17/21) is below 90%
   ~ reliability: dshield_attacks: reliability_review [watching] 7-day availability 86% (18/21) is below 90%
-  ~ reliability: jacobrakai_honeypot: upstream_review [escalated] 37 consecutive unusable answers (failed) from 2026-12-18T17:42:19.766424+00:00 to 2026-12-30T22:03:39.345105+00:00 (12.2 days, 13 UTC dates)
+  ~ reliability: jacobrakai_honeypot: upstream_review [escalated] 38 consecutive unusable answers (failed) from 2026-12-18T17:42:19.766424+00:00 to 2026-12-31T10:46:46.959062+00:00 (12.7 days, 14 UTC dates)
