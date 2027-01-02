@@ -73,7 +73,7 @@ Configured entirely in [`sources.yaml`](sources.yaml). Adding a source means add
 
 For what each upstream documents about its own sensors and scoring — and why we derive our own score from independent presence rather than composing theirs — see [`docs/source-methodology-2026-08.md`](docs/source-methodology-2026-08.md).
 
-**Sixteen active voting classes** (9 admitting, 7 voting-only as of 2026-12-20), each a distinct sensor network, reporter community, or research team. AbuseIPDB and ThreatFox are keyed sources: both are enabled in `sources.yaml`, and both skip cleanly when their key is absent from the environment, so a fresh clone with no secrets still produces a correct feed and simply gains accuracy once the keys are set. `ABUSEIPDB_API_KEY` was added to repo secrets on 2026-08-14; AbuseIPDB remains `redistribute: false` per ADR-012, so it raises confidence without contributing rows to any published file.
+**Fifteen active voting classes** (8 admitting, 7 voting-only as of 2027-01-02), each a distinct sensor network, reporter community, or research team. AbuseIPDB and ThreatFox are keyed sources: both are enabled in `sources.yaml`, and both skip cleanly when their key is absent from the environment, so a fresh clone with no secrets still produces a correct feed and simply gains accuracy once the keys are set. `ABUSEIPDB_API_KEY` was added to repo secrets on 2026-08-14; AbuseIPDB remains `redistribute: false` per ADR-012, so it raises confidence without contributing rows to any published file.
 
 | Source | Class | Weight | Volume (2026-11-23) | Notes |
 |---|---|---|---|---|
@@ -91,7 +91,6 @@ For what each upstream documents about its own sensors and scoring — and why w
 | Binary Defense | `binary_defense` | 0.6 | 613 | Requires browser-like UA |
 | bruteforceblocker + ET compromised-ips | `bruteforceblocker` | 0.6 | 570 + 596 | Class-pinned (Jaccard 0.953); ET carries an explicit BSD grant for `feeds/clean/` (ADR-051) |
 | [Carpathian](https://api.carpathian.ai/public/threat-intel/blocklist.json) | `carpathian` | 0.6 | 647 | CC BY 4.0; clean-tier eligible; 30-day per-row age cap (ADR-069) |
-| [jacobrakai](https://jacobrakai.org/feed/blocklist.txt) | `jacobrakai` | 0.6 | 414 | CC0 1.0 first-party honeypots; clean-tier eligible (ADR-066) |
 | [DShield](https://isc.sans.edu/api/) (`block` + `attacks`) | `dshield` | 0.5 | 20 × /24 + 9,999 | `block` in non-commercial tier (CC BY-NC-SA); `attacks` voting-only in all tiers (ADR-068) |
 | [StopForumSpam](https://www.stopforumspam.com/) | `stopforumspam` | 0.5 | 55,414 | Scoring only, not redistributed (ADR-050) |
 
@@ -105,6 +104,7 @@ For what each upstream documents about its own sensors and scoring — and why w
 | FireHOL level1 | Disabled | Its header declares it composed of sources we already ingest — and it spans 611M addresses including `224.0.0.0/3`. |
 | SSLBL (IP list) | Disabled | Not empty — **retired**. The file says "deprecated on 2025-01-03". |
 | Sblam | Disabled | **Retired 2026-12-20** after 30 days of failed answers: its server presents an expired certificate for another site. Re-probed at each quarterly review (ADR-077). |
+| jacobrakai honeypot | Disabled | **Retired 2027-01-02** after 44 consecutive failed answers: its origin's Cloudflare Tunnel is down (HTTP 530, error 1033), and its GitHub mirror froze at the same moment. Re-probed at each quarterly review (ADR-079). |
 | [sefinek](https://github.com/sefinek/Malicious-IP-Addresses) | Disabled | MIT and the most independent list we have measured, but measured across 140 upstream commits it removes **nothing** — zero retractions in 32 days. See ADR-057. |
 | [duggytuxy Data-Shield](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist) | Disabled | Claims own probes; contains **90.7% of everything we publish**. A re-aggregator by measurement. |
 
@@ -154,7 +154,7 @@ Expired sources are still fetched. The fetch stops being a scoring input and bec
 
 ### Voting is not admitting
 
-Those are two different rights, and the difference is larger than it looks. As of 2026-12-20 there are **16 voting classes and 9 admitting ones**. The other seven — `abusech`, `abuseipdb`, `dataplane`, `dshield`, `greensnow`, `stopforumspam`, `turris` — can strengthen a record that two live classes already admitted, and can never be one of those two, because their licence forbids redistribution or the upstream behind them has stopped publishing.
+Those are two different rights, and the difference is larger than it looks. As of 2027-01-02 there are **15 voting classes and 8 admitting ones**. The other seven — `abusech`, `abuseipdb`, `dataplane`, `dshield`, `greensnow`, `stopforumspam`, `turris` — can strengthen a record that two live classes already admitted, and can never be one of those two, because their licence forbids redistribution or the upstream behind them has stopped publishing.
 
 `manifest.json` reports both, plus `voting_only_classes` and a per-category `category_coverage` block. Three categories currently have **no** admitting class at all (`telnet-attack` gained its first admitting class with `jacobrakai` in ADR-066):
 
