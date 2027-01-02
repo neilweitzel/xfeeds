@@ -838,8 +838,19 @@ sources:
     explicit_grant: true   # CC0 1.0 - LICENSE in jacobyoby/honeypot-blocklist and the feed header
     redistribute: true
     min_interval_seconds: 3600
+    enabled: false
     notes: >
-      ADMITTED in v1.1.0 (ADR-066). Self-operated Cowrie/Heralding sensors (SSH,
+      RETIRED 2027-01-02 (ADR-079) after a confirmed upstream outage under
+      ADR-076: last usable answer 2026-12-18 11:22 UTC, then 44 failed attempts
+      on 16 UTC dates over 14.7 days (assessment of 2027-01-02 11:25 UTC),
+      every one HTTP 530 with Cloudflare error 1033: the origin's Cloudflare
+      Tunnel is down, for the feed and the site root alike. The GitHub mirror
+      answers but its data froze at 2026-12-18 17:00 UTC, so it is not an
+      alternative endpoint. Retired at retirement_watch, ahead of the
+      2027-01-17 eligibility date, on the maintainer's decision (ADR-079).
+      Re-probe once at each quarterly review; if it answers again,
+      reactivation goes through admission. Originally ADMITTED in v1.1.0
+      (ADR-066). Self-operated Cowrie/Heralding sensors (SSH,
       FTP, telnet, MySQL, VNC). Three inclusion tiers, all requiring attack
       activity in the last 30 days: credential (50+ login attempts), scanner
       (1000+ connection events), loader (fetched or uploaded a payload). Published
