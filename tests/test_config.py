@@ -414,5 +414,5 @@ def test_jacobrakai_honeypot_is_retired_with_its_evidence_on_record() -> None:
     jacobrakai = next(s for s in registry.sources if s.name == "jacobrakai_honeypot")
     assert jacobrakai.enabled is False
     assert jacobrakai.notes is not None
-    for fact in ("RETIRED 2027-01-02", "ADR-079", "ADR-076", "1033", "Re-probe"):
+    for fact in ("RETIRED 2027-01-02", "ADR-079", "ADR-076", "#88", "1033", "Re-probe"):
         assert fact in jacobrakai.notes

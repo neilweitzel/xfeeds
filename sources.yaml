@@ -840,16 +840,19 @@ sources:
     min_interval_seconds: 3600
     enabled: false
     notes: >
-      RETIRED 2027-01-02 (ADR-079) after a confirmed upstream outage under
-      ADR-076: last usable answer 2026-12-18 11:22 UTC, then 44 failed attempts
-      on 16 UTC dates over 14.7 days (assessment of 2027-01-02 11:25 UTC),
-      every one HTTP 530 with Cloudflare error 1033: the origin's Cloudflare
-      Tunnel is down, for the feed and the site root alike. The GitHub mirror
-      answers but its data froze at 2026-12-18 17:00 UTC, so it is not an
-      alternative endpoint. Retired at retirement_watch, ahead of the
-      2027-01-17 eligibility date, on the maintainer's decision (ADR-079).
-      Re-probe once at each quarterly review; if it answers again,
-      reactivation goes through admission. Originally ADMITTED in v1.1.0
+      RETIRED 2027-01-02 (ADR-079, tracking issue #88) after a confirmed
+      upstream outage under ADR-076: last usable answer 2026-12-18 11:22 UTC,
+      first failure 2026-12-18 17:42 UTC (44 consecutive failed attempts on 16
+      UTC dates over 14.7 days as of the 2027-01-02 11:25 UTC assessment),
+      recorded as HTTP 530; the 2026-12-20 GitHub-hosted runner probe (run
+      50574936381) confirmed Cloudflare error code 1033 in the response body
+      for both the feed and the site root, showing the origin's Cloudflare
+      Tunnel is down. The GitHub mirror answers but its data froze at
+      2026-12-18 17:00 UTC, so it is not an alternative endpoint. Retired at
+      retirement_watch, ahead of the 2027-01-17 eligibility date, on the
+      maintainer's decision. Re-probe once at each quarterly review; if it
+      answers again, reactivation goes through admission. Originally ADMITTED
+      in v1.1.0
       (ADR-066). Self-operated Cowrie/Heralding sensors (SSH,
       FTP, telnet, MySQL, VNC). Three inclusion tiers, all requiring attack
       activity in the last 30 days: credential (50+ login attempts), scanner
