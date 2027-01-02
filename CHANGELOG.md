@@ -10,6 +10,16 @@ six hours by design. A consumer pinning a tag still fetches the same live URLs.
 
 ## [Unreleased]
 
+### Removed
+
+- `jacobrakai_honeypot` is retired (`enabled: false`) after 44 failed attempts
+  on 16 UTC dates over 14.7 days. Its origin's Cloudflare Tunnel is down
+  (HTTP 530, error 1033), and its GitHub mirror's data froze at the same
+  moment, so there is no alternative endpoint. It had contributed nothing
+  since 2026-12-18, so published output does not change. Retired at
+  `retirement_watch` on the maintainer's decision, ahead of the 2027-01-17
+  eligibility date. Voting classes go from 16 to 15 (ADR-079).
+
 ## [1.1.0-rc.6] - 2026-12-20
 
 Source reliability. Fixes the one failing source that was ours, gives source

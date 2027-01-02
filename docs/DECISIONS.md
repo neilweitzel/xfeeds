@@ -2907,3 +2907,56 @@ the same as production that day, with 3,160 range rows and 0 malformed lines.
 taken verbatim from that file.
 
 **Burn-in.** `src/` changes; part of v1.1.0-rc.6. No change to published output.
+
+## ADR-079: Retire jacobrakai_honeypot at retirement_watch, on the maintainer's decision
+
+**Date:** 2027-01-02. **Status:** Accepted. **Tracking issue:** [#88](https://github.com/neilweitzel/xfeeds/issues/88).
+Second disposition under ADR-076. Supersedes the admission in ADR-066.
+
+**Evidence.** Last usable answer 2026-12-18 11:22 UTC. From 2026-12-18 17:42 UTC,
+44 consecutive failed attempts on 16 UTC dates over 14.7 days (committed
+assessment of 2027-01-02 11:25 UTC); ADR-076 stage `retirement_watch` since
+2027-01-02. Scheduled refreshes record the failures as HTTP 530; the 2026-12-20
+GitHub-hosted runner probe confirmed Cloudflare error code 1033 in the response
+body for both the feed and the site root. This is the source's second long
+silence in a month: its evidence froze for 23 days from 2026-11-22 to
+2026-12-15 (HTTP 200 throughout, caught by the freshness gate), and the current
+outage began three days after it resumed. Its 30-day availability at the
+assessment was 42.1% (76 contacts, 32 usable).
+
+**Ownership.** The upstream's. The GitHub-hosted runner probe
+([run 50574936381](https://github.com/neilweitzel/xfeeds/actions/runs/50574936381))
+found HTTP 530 for both the feed and the site root, the body naming Cloudflare
+error 1033: the origin's Cloudflare Tunnel has no healthy connector.
+Independent consumers saw the same failure in the same window (NETSHIELD's
+last success 2026-12-18 16:31 UTC and first failure that evening;
+MalwareWorld's audit of 2026-12-30). The configured URL is the provider's
+documented one, and its README still names it canonical. The GitHub mirror
+(`jacobyoby/honeypot-blocklist`) answers HTTP 200, but its hourly snapshot
+push stopped at 2026-12-18 17:10 UTC and its data is frozen at 17:00 UTC that
+day, so it is not a maintained alternative endpoint. No move, shutdown, or
+replacement has been announced anywhere we can find. Nothing on our side
+changed before the onset, and no other source failed the same way (December
+investigation, `docs/source-reliability-investigation-2026-12.md`).
+
+**Decision.** `enabled: false`, with the evidence in `notes`, so the entry
+stays and a discovery sweep does not re-add it unknowingly. The maintainer
+retired it at `retirement_watch`, ahead of the 2027-01-17 17:42 UTC
+eligibility date, and chose not to contact the operator first: whether and
+when the origin returns is the operator's timeline, and a promise to fix it
+would not change this source's record. Re-probe once at each quarterly review;
+a working feed at the documented address is the prompt to run admission again,
+not a reactivation.
+
+**Impact.** It has contributed no records since 2026-12-18, so no published
+record rests on a current observation from it. Voting classes go from 16 to
+15 (8 admitting, 7 voting-only). It was the only admitting class for
+`telnet-attack`; `dataplane`'s telnetlogin feed still votes in that category,
+so the category keeps corroboration but loses admission until a replacement
+is admitted. That gap is referred to the 2027-01-08 quarterly source review
+as a retirement-reason discovery item; no replacement is admitted by this
+change.
+
+**Burn-in.** `sources.yaml` changes; the candidate window restarts at the
+first scheduled refresh after this merges, and the retirement ships in the
+next candidate.

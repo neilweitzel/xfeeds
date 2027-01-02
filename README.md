@@ -73,7 +73,7 @@ Configured entirely in [`sources.yaml`](sources.yaml). Adding a source means add
 
 For what each upstream documents about its own sensors and scoring — and why we derive our own score from independent presence rather than composing theirs — see [`docs/source-methodology-2026-08.md`](docs/source-methodology-2026-08.md).
 
-**Sixteen active voting classes** (9 admitting, 7 voting-only as of 2026-12-20), each a distinct sensor network, reporter community, or research team. AbuseIPDB and ThreatFox are keyed sources: both are enabled in `sources.yaml`, and both skip cleanly when their key is absent from the environment, so a fresh clone with no secrets still produces a correct feed and simply gains accuracy once the keys are set. `ABUSEIPDB_API_KEY` was added to repo secrets on 2026-08-14; AbuseIPDB remains `redistribute: false` per ADR-012, so it raises confidence without contributing rows to any published file.
+**Fifteen active voting classes** (8 admitting, 7 voting-only as of 2027-01-02), each a distinct sensor network, reporter community, or research team. AbuseIPDB and ThreatFox are keyed sources: both are enabled in `sources.yaml`, and both skip cleanly when their key is absent from the environment, so a fresh clone with no secrets still produces a correct feed and simply gains accuracy once the keys are set. `ABUSEIPDB_API_KEY` was added to repo secrets on 2026-08-14; AbuseIPDB remains `redistribute: false` per ADR-012, so it raises confidence without contributing rows to any published file.
 
 | Source | Class | Weight | Volume (2026-11-23) | Notes |
 |---|---|---|---|---|
@@ -91,7 +91,6 @@ For what each upstream documents about its own sensors and scoring — and why w
 | Binary Defense | `binary_defense` | 0.6 | 613 | Requires browser-like UA |
 | bruteforceblocker + ET compromised-ips | `bruteforceblocker` | 0.6 | 570 + 596 | Class-pinned (Jaccard 0.953); ET carries an explicit BSD grant for `feeds/clean/` (ADR-051) |
 | [Carpathian](https://api.carpathian.ai/public/threat-intel/blocklist.json) | `carpathian` | 0.6 | 647 | CC BY 4.0; clean-tier eligible; 30-day per-row age cap (ADR-069) |
-| [jacobrakai](https://jacobrakai.org/feed/blocklist.txt) | `jacobrakai` | 0.6 | 414 | CC0 1.0 first-party honeypots; clean-tier eligible (ADR-066) |
 | [DShield](https://isc.sans.edu/api/) (`block` + `attacks`) | `dshield` | 0.5 | 20 × /24 + 9,999 | `block` in non-commercial tier (CC BY-NC-SA); `attacks` voting-only in all tiers (ADR-068) |
 | [StopForumSpam](https://www.stopforumspam.com/) | `stopforumspam` | 0.5 | 55,414 | Scoring only, not redistributed (ADR-050) |
 
@@ -105,6 +104,7 @@ For what each upstream documents about its own sensors and scoring — and why w
 | FireHOL level1 | Disabled | Its header declares it composed of sources we already ingest — and it spans 611M addresses including `224.0.0.0/3`. |
 | SSLBL (IP list) | Disabled | Not empty — **retired**. The file says "deprecated on 2025-01-03". |
 | Sblam | Disabled | **Retired 2026-12-20** after 30 days of failed answers: its server presents an expired certificate for another site. Re-probed at each quarterly review (ADR-077). |
+| jacobrakai honeypot | Disabled | **Retired 2027-01-02** after 44 consecutive failed answers: its origin's Cloudflare Tunnel is down (HTTP 530, error 1033), and its GitHub mirror froze at the same moment. Re-probed at each quarterly review (ADR-079). |
 | [sefinek](https://github.com/sefinek/Malicious-IP-Addresses) | Disabled | MIT and the most independent list we have measured, but measured across 140 upstream commits it removes **nothing** — zero retractions in 32 days. See ADR-057. |
 | [duggytuxy Data-Shield](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist) | Disabled | Claims own probes; contains **90.7% of everything we publish**. A re-aggregator by measurement. |
 
@@ -132,7 +132,7 @@ One vote per class, and exponential saturation, so no single source can alone re
 
 Use `feeds/clean/` if you have to satisfy a legal review. It is much smaller — 1,161 entries against 12,210 on a 2026-11-23 run (up from 23 against 4,270 when the tier launched in August 2026, before explicit-licence sources such as ReportedIP, Carpathian, and jacobrakai were admitted) — and that is the trade: the primary feed also contains data from publishers who distribute freely but never actually granted a reuse licence, and absence of a prohibition is not a grant. `clean/LICENSE.txt` names the licence, the licence URL and the required credit for every contributing source. See ADR-051.
 
-Only classes we are licensed to republish count toward the threshold that admits a record. Sources we may consume but not republish (AbuseIPDB, GreenSnow, ThreatFox, DataPlane, StopForumSpam, Sblam, plus Turris and DShield in the primary tier) can raise a record from medium to high, but can never bring one into the feed on their own, and their names are withheld from published records so the feed cannot disclose their membership. See ADR-035.
+Only classes we are licensed to republish count toward the threshold that admits a record. Sources we may consume but not republish (AbuseIPDB, GreenSnow, ThreatFox, DataPlane, StopForumSpam, plus Turris and DShield in the primary tier) can raise a record from medium to high, but can never bring one into the feed on their own, and their names are withheld from published records so the feed cannot disclose their membership. See ADR-035.
 
 That split is what makes a restricted source safe to use, and ADR-048 measured the payoff: adding DataPlane and DShield left the published count **unchanged at 3,518** while upgrading 375 records from medium to high. Pure corroboration, zero new exposure.
 
@@ -154,17 +154,18 @@ Expired sources are still fetched. The fetch stops being a scoring input and bec
 
 ### Voting is not admitting
 
-Those are two different rights, and the difference is larger than it looks. As of 2026-12-20 there are **16 voting classes and 9 admitting ones**. The other seven — `abusech`, `abuseipdb`, `dataplane`, `dshield`, `greensnow`, `stopforumspam`, `turris` — can strengthen a record that two live classes already admitted, and can never be one of those two, because their licence forbids redistribution or the upstream behind them has stopped publishing.
+Those are two different rights, and the difference is larger than it looks. As of 2027-01-02 there are **15 voting classes and 8 admitting ones**. The other seven — `abusech`, `abuseipdb`, `dataplane`, `dshield`, `greensnow`, `stopforumspam`, `turris` — can strengthen a record that two live classes already admitted, and can never be one of those two, because their licence forbids redistribution or the upstream behind them has stopped publishing.
 
-`manifest.json` reports both, plus `voting_only_classes` and a per-category `category_coverage` block. Three categories currently have **no** admitting class at all (`telnet-attack` gained its first admitting class with `jacobrakai` in ADR-066):
+`manifest.json` reports both, plus `voting_only_classes` and a per-category `category_coverage` block. Four categories currently have **no** admitting class at all (`telnet-attack` had an admitting class with `jacobrakai` from ADR-066 until its retirement in ADR-079):
 
 | Category | Voting | Admitting | Why |
 |---|---|---|---|
 | `botnet-c2` | 1 | 0 | Feodo Tracker expired, ThreatFox non-redistributable |
-| `abuse` | 3 | 0 | StopForumSpam, DataPlane, and Sblam all non-redistributable |
-| `spam-source` | 3 | 0 | the same three |
+| `abuse` | 2 | 0 | StopForumSpam and DataPlane both non-redistributable |
+| `spam-source` | 2 | 0 | the same two |
+| `telnet-attack` | 1 | 0 | DataPlane (`dataplane_telnetlogin`) non-redistributable; `jacobrakai` retired in ADR-079 |
 
-Those are reported as `status: "corroboration-only"` rather than as a bare zero, because the two situations a zero could mean are very different: we watch all three categories and vote on them, we just may not publish an address on that evidence alone. It is a licensing outcome, not a blind spot. See ADR-058.
+Those are reported as `status: "corroboration-only"` rather than as a bare zero, because the two situations a zero could mean are very different: we watch all four categories and vote on them, we just may not publish an address on that evidence alone. It is a licensing outcome, not a blind spot. See ADR-058.
 
 For `botnet-c2` specifically the free ecosystem has no fix, and the 2026-09-01 review measured why: ET's `emerging-botcc.rules` is generated from abuse.ch and carries the identical five dead addresses as Feodo; Viriback states no licence and accumulates back to 2019; TweetFeed is CC0 but its sensor method is "somebody tweeted it". The one live, high-quality option is ThreatFox, and licence is the single thing blocking it.
 
